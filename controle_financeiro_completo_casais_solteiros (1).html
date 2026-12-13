@@ -1,0 +1,3793 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#2C3E50" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>Controle Financeiro · Casais &amp; Solteiros</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    // Design tokens: ardósia (#2C3E50), sálvia (#3B6E5C) e cinza suave (#F8FAFC)
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+          },
+          colors: {
+            slatebrand: {
+              900: '#16202a',
+              800: '#2C3E50',
+              700: '#374b5f',
+              600: '#4b6075',
+              500: '#64748b',
+              400: '#94a3b8',
+              200: '#e2e8f0',
+              100: '#f1f5f9',
+              50: '#F8FAFC',
+            },
+            sage: {
+              700: '#2b5244',
+              600: '#3B6E5C',
+              500: '#4c8671',
+              200: '#c5dfd5',
+              100: '#e5f1ec',
+              50: '#f2f9f6',
+            }
+          },
+          boxShadow: {
+            soft: '0 2px 8px -2px rgba(44, 62, 80, 0.08), 0 1px 3px -1px rgba(44, 62, 80, 0.05)',
+            card: '0 10px 28px -8px rgba(44, 62, 80, 0.12)',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    body {
+      background-color: #F8FAFC;
+      color: #2C3E50;
+      font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+      padding-bottom: calc(78px + var(--safe-bottom));
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    input[type="range"].sage-range {
+      accent-color: #3B6E5C;
+    }
+    canvas.chart-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-sage-100 selection:text-sage-700 bg-[#F8FAFC] text-[#2C3E50]">
+
+  <!-- Container de mensagens discretas na tela (sem alert/confirm) -->
+  <div id="toastContainer" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full px-4 sm:px-0 pointer-events-none"></div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL: CONFIGURAÇÃO DO FIREBASE (AUTH + FIRESTORE)                    -->
+  <!-- ===================================================================== -->
+  <div id="firebaseConfigModal" class="hidden fixed inset-0 z-50 bg-slatebrand-900/55 backdrop-blur-[2px] flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl border border-slatebrand-200 shadow-card max-w-lg w-full p-5 sm:p-6 my-auto">
+      <div class="flex items-start justify-between gap-3 pb-3 border-b border-slatebrand-100">
+        <div>
+          <span class="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-sage-50 text-sage-700 border border-sage-200">
+            Firebase Auth &amp; Firestore
+          </span>
+          <h2 class="text-lg font-bold text-slatebrand-800 mt-1.5">Configurar Chaves do Firebase</h2>
+          <p class="text-xs text-slatebrand-500 mt-0.5">
+            Cole o JSON ou objeto <code class="bg-slatebrand-100 px-1 rounded">firebaseConfig</code> para sincronizar entre aparelhos.
+          </p>
+        </div>
+        <button type="button" onclick="closeFirebaseModal()" class="p-1.5 rounded-lg text-slatebrand-500 hover:bg-slatebrand-100 cursor-pointer" aria-label="Fechar modal">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="firebaseConfigForm" onsubmit="handleSaveFirebaseConfig(event)" class="space-y-4 mt-4">
+        <div>
+          <label for="firebaseConfigTextarea" class="block text-xs font-semibold text-slatebrand-700 mb-1">
+            Configuração firebaseConfig
+          </label>
+          <textarea
+            id="firebaseConfigTextarea"
+            rows="6"
+            placeholder='{
+  "apiKey": "AIzaSy...",
+  "authDomain": "seu-projeto.firebaseapp.com",
+  "projectId": "seu-projeto",
+  "storageBucket": "seu-projeto.appspot.com",
+  "messagingSenderId": "123456789",
+  "appId": "1:123456789:web:abcdef"
+}'
+            class="w-full rounded-xl border border-slatebrand-300 bg-slatebrand-50 px-3 py-2.5 text-xs font-mono text-slatebrand-800 focus:outline-none focus:ring-2 focus:ring-sage-600 focus:bg-white"
+          ></textarea>
+          <p id="firebaseModalFeedback" class="text-xs mt-1.5 text-slatebrand-500"></p>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+          <button
+            type="button"
+            onclick="clearFirebaseConfig()"
+            class="px-3 py-2 text-xs font-semibold rounded-lg border border-red-200 text-red-600 hover:bg-red-50 cursor-pointer"
+          >
+            Usar Modo Local
+          </button>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="closeFirebaseModal()" class="px-3.5 py-2 text-xs font-medium rounded-lg border border-slatebrand-300 text-slatebrand-700 hover:bg-slatebrand-50 cursor-pointer">
+              Cancelar
+            </button>
+            <button type="submit" class="px-4 py-2 text-xs font-semibold rounded-lg bg-sage-600 text-white hover:bg-sage-700 cursor-pointer">
+              Salvar e Conectar
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL: CRIAR OU CLONAR MESES (COM ATALHOS E SEQUÊNCIA)               -->
+  <!-- ===================================================================== -->
+  <div id="newMonthModal" class="hidden fixed inset-0 z-50 bg-slatebrand-900/50 backdrop-blur-[1px] flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl border border-slatebrand-200 shadow-card max-w-md w-full p-5 sm:p-6 my-auto">
+      <div class="flex items-center justify-between gap-2 pb-3 border-b border-slatebrand-100">
+        <div>
+          <h2 class="text-lg font-bold text-slatebrand-800">Criar / Adicionar Meses</h2>
+          <p class="text-xs text-slatebrand-500 mt-0.5">Escolha um mês específico, atalho ou sequência de meses</p>
+        </div>
+        <button type="button" onclick="closeNewMonthModal()" class="p-1.5 rounded-lg text-slatebrand-500 hover:bg-slatebrand-100 cursor-pointer" aria-label="Fechar">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="newMonthForm" onsubmit="handleCreateMonth(event)" class="space-y-4 mt-4">
+        <div>
+          <label for="newMonthPicker" class="block text-xs font-semibold text-slatebrand-700 mb-1">Mês Inicial / Selecionado</label>
+          <input
+            type="month"
+            id="newMonthPicker"
+            required
+            class="w-full rounded-xl border border-slatebrand-300 bg-white px-3 py-2 text-sm text-slatebrand-800 focus:outline-none focus:ring-2 focus:ring-sage-600"
+          />
+          <p class="text-[11px] text-slatebrand-500 mt-1">Rótulo: <strong id="newMonthPreviewLabel">Jan/2027</strong></p>
+        </div>
+
+        <div>
+          <span class="block text-xs font-semibold text-slatebrand-700 mb-1.5">Atalhos Rápidos</span>
+          <div id="newMonthQuickPresets" class="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto pr-1"></div>
+        </div>
+
+        <div>
+          <label for="newMonthBatchCount" class="block text-xs font-semibold text-slatebrand-700 mb-1">Quantidade em Sequência</label>
+          <select
+            id="newMonthBatchCount"
+            class="w-full rounded-xl border border-slatebrand-300 bg-white px-3 py-2 text-sm text-slatebrand-800 focus:outline-none focus:ring-2 focus:ring-sage-600"
+          >
+            <option value="1" selected>Apenas 1 mês (o selecionado)</option>
+            <option value="2">2 meses em sequência</option>
+            <option value="3">3 meses em sequência</option>
+            <option value="6">6 meses em sequência</option>
+            <option value="12">12 meses em sequência</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="cloneSourceSelect" class="block text-xs font-semibold text-slatebrand-700 mb-1">Base de Lançamentos</label>
+          <select
+            id="cloneSourceSelect"
+            onchange="toggleCloneOptions()"
+            class="w-full rounded-xl border border-slatebrand-300 bg-white px-3 py-2 text-sm text-slatebrand-800 focus:outline-none focus:ring-2 focus:ring-sage-600"
+          ></select>
+        </div>
+
+        <div id="cloneResetStatusBox" class="p-3 rounded-xl bg-slatebrand-50 border border-slatebrand-200">
+          <label class="flex items-start gap-2.5 text-xs text-slatebrand-700 cursor-pointer">
+            <input type="checkbox" id="cloneResetRealized" checked class="mt-0.5 rounded border-slatebrand-300 text-sage-600 focus:ring-sage-600" />
+            <span>
+              Iniciar lançamentos clonados como pendentes (zerando valores já recebidos/pagos).
+            </span>
+          </label>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" onclick="closeNewMonthModal()" class="px-4 py-2 text-xs sm:text-sm font-medium rounded-xl border border-slatebrand-300 bg-white text-slatebrand-700 hover:bg-slatebrand-50 cursor-pointer">
+            Cancelar
+          </button>
+          <button type="submit" class="px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-sage-600 text-white hover:bg-sage-700 transition cursor-pointer">
+            Criar Mês(es)
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- TELA DE AUTENTICAÇÃO (LOGIN / CADASTRO · CASAL OU SOLTEIRO)          -->
+  <!-- ===================================================================== -->
+  <div id="authScreen" class="min-h-screen flex flex-col justify-between px-4 py-6 sm:py-10 max-w-md mx-auto">
+    <div>
+      <div class="flex items-center justify-between mb-6">
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 rounded-2xl bg-slatebrand-800 text-white flex items-center justify-center font-bold text-base shadow-soft">
+            R$
+          </div>
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wider text-sage-700">App Financeiro</p>
+            <h1 class="text-lg font-bold text-slatebrand-800 leading-tight">Casais &amp; Solteiros</h1>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onclick="openFirebaseModal()"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition cursor-pointer bg-white text-slatebrand-700 border-slatebrand-200 hover:bg-slatebrand-50"
+        >
+          <span id="authFirebaseDot" class="w-2 h-2 rounded-full bg-amber-500"></span>
+          <span id="authFirebaseLabel">Local</span>
+        </button>
+      </div>
+
+      <div class="bg-white rounded-3xl border border-slatebrand-200 shadow-card p-5 sm:p-6 space-y-5">
+        <div class="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-slatebrand-100">
+          <button
+            type="button"
+            id="authTabLogin"
+            onclick="setAuthMode('login')"
+            class="py-2 text-xs sm:text-sm font-semibold rounded-xl transition cursor-pointer bg-white text-slatebrand-800 shadow-soft"
+          >
+            Entrar
+          </button>
+          <button
+            type="button"
+            id="authTabRegister"
+            onclick="setAuthMode('register')"
+            class="py-2 text-xs sm:text-sm font-semibold rounded-xl transition cursor-pointer text-slatebrand-600 hover:text-slatebrand-800"
+          >
+            Criar Conta
+          </button>
+        </div>
+
+        <form id="authForm" onsubmit="handleAuthSubmit(event)" class="space-y-3.5">
+          <div id="authNameField" class="hidden">
+            <label for="authNameInput" class="block text-xs font-semibold text-slatebrand-700 mb-1">Seu Nome</label>
+            <input
+              type="text"
+              id="authNameInput"
+              placeholder="Ex.: Mariana"
+              class="w-full rounded-xl border border-slatebrand-300 bg-slatebrand-50/60 px-3.5 py-2.5 text-sm text-slatebrand-800 focus:outline-none focus:ring-2 focus:ring-sage-600 focus:bg-white"
+            />
+          </div>
+
+          <div>
+            <label for="authEmailInput" class="block text-xs font-semibold text-slatebrand-700 mb-1">E-mail</label>
+            <input
+              type="email"
+              id="authEmailInput"
+              required
+              placeholder="voce@exemplo.com"
+              class="w-full rounded-xl border border-slatebrand-300 bg-slatebrand-50/60 px-3.5 py-2.5 text-sm text-slatebrand-800 focus:outline-none focus:ring-2 focus:ring-sage-600 focus:bg-white"
+            />
+          </div>
+
+          <div>
+            <label for="authPasswordInput" class="block text-xs font-semibold text-slatebrand-700 mb-1">Senha</label>
+            <input
+              type="password"
+              id="authPasswordInput"
+              required
+              minlength="4"
+              placeholder="Digite sua senha"
+              class="w-full rounded-xl border border-slatebrand-300 bg-slatebrand-50/60 px-3.5 py-2.5 text-sm text-slatebrand-800 focus:outline-none focus:ring-2 focus:ring-sage-600 focus:bg-white"
+            />
+          </div>
+
+          <div>
+            <span class="block text-xs font-semibold text-slatebrand-700 mb-1.5">Tipo de Login</span>
+            <div class="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                id="authChoiceCouple"
+                onclick="setAuthAccountType('couple')"
+                class="p-3 rounded-2xl border text-left transition cursor-pointer border-sage-600 bg-sage-50/80 ring-1 ring-sage-600"
+              >
+                <p class="text-xs font-bold text-slatebrand-800">Casal</p>
+                <p class="text-[11px] text-slatebrand-500 mt-0.5">Pessoas, visão conjunta e individual</p>
+              </button>
+              <button
+                type="button"
+                id="authChoiceSingle"
+                onclick="setAuthAccountType('single')"
+                class="p-3 rounded-2xl border text-left transition cursor-pointer border-slatebrand-200 bg-white hover:bg-slatebrand-50"
+              >
+                <p class="text-xs font-bold text-slatebrand-800">Solteiro</p>
+                <p class="text-[11px] text-slatebrand-500 mt-0.5">Foco individual sem divisão</p>
+              </button>
+            </div>
+          </div>
+
+          <p id="authErrorMsg" class="hidden text-xs font-medium text-red-600 bg-red-50 border border-red-200 rounded-xl px-3 py-2"></p>
+
+          <button
+            type="submit"
+            id="authSubmitBtn"
+            class="w-full py-3 rounded-2xl bg-sage-600 text-white font-semibold text-sm hover:bg-sage-700 transition shadow-soft cursor-pointer"
+          >
+            Entrar no Dashboard
+          </button>
+        </form>
+
+        <div class="pt-3 border-t border-slatebrand-100 space-y-2">
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-slatebrand-400 text-center">
+            Acesso rápido
+          </p>
+          <div class="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onclick="quickDemoLogin('couple')"
+              class="py-2.5 px-3 rounded-xl border border-slatebrand-200 bg-slatebrand-50 hover:bg-slatebrand-100 text-xs font-semibold text-slatebrand-800 transition cursor-pointer"
+            >
+              Entrar · Casal
+            </button>
+            <button
+              type="button"
+              onclick="quickDemoLogin('single')"
+              class="py-2.5 px-3 rounded-xl border border-slatebrand-200 bg-slatebrand-50 hover:bg-slatebrand-100 text-xs font-semibold text-slatebrand-800 transition cursor-pointer"
+            >
+              Entrar · Solteiro
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <p class="text-[11px] text-center text-slatebrand-400 mt-6">
+      Funciona na Web e pode ser adicionado à tela inicial como aplicativo no celular ou computador.
+    </p>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- APLICAÇÃO PRINCIPAL                                                   -->
+  <!-- ===================================================================== -->
+  <div id="appShell" class="hidden min-h-screen flex flex-col">
+
+    <!-- Cabeçalho -->
+    <header class="bg-white/95 backdrop-blur border-b border-slatebrand-200 sticky top-0 z-30 shadow-soft">
+      <div class="max-w-5xl mx-auto px-4 py-3 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-9 h-9 rounded-xl bg-slatebrand-800 text-white flex items-center justify-center font-bold text-sm shrink-0">
+              R$
+            </div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <h1 id="headerSpaceTitle" class="text-base sm:text-lg font-bold text-slatebrand-800 truncate">
+                  Casal
+                </h1>
+                <span id="headerModeBadge" class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-sage-100 text-sage-700">
+                  Casal
+                </span>
+                <span id="headerSyncBadge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slatebrand-100 text-slatebrand-600">
+                  Local
+                </span>
+              </div>
+              <p id="headerUserSubtitle" class="text-[11px] text-slatebrand-500 truncate"></p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              id="installPwaBtn"
+              onclick="handleInstallPWA()"
+              class="hidden px-2.5 py-1.5 text-xs font-semibold rounded-xl bg-sage-600 text-white hover:bg-sage-700 cursor-pointer"
+            >
+              Instalar App
+            </button>
+            <button
+              type="button"
+              onclick="openFirebaseModal()"
+              class="px-2.5 py-1.5 text-xs font-semibold rounded-xl border border-slatebrand-200 bg-slatebrand-50 text-slatebrand-700 hover:bg-slatebrand-100 cursor-pointer"
+            >
+              Firebase
+            </button>
+            <button
+              type="button"
+              onclick="handleLogout()"
+              class="px-2.5 py-1.5 text-xs font-semibold rounded-xl border border-slatebrand-200 bg-white text-slatebrand-600 hover:bg-red-50 hover:text-red-600 hover:border-red-200 cursor-pointer"
+            >
+              Sair
+            </button>
+          </div>
+        </div>
+
+        <!-- Barra de Meses e Ações -->
+        <div class="flex items-center justify-between gap-2 overflow-x-auto no-scrollbar pb-0.5">
+          <div class="flex items-center gap-1.5 bg-slatebrand-50 border border-slatebrand-200 rounded-xl px-2.5 py-1.5 shrink-0">
+            <label for="activeMonthSelect" class="text-xs font-semibold text-slatebrand-500">Mês:</label>
+            <select
+              id="activeMonthSelect"
+              onchange="handleSelectMonth(this.value)"
+              class="bg-transparent text-xs sm:text-sm font-bold text-slatebrand-800 focus:outline-none cursor-pointer"
+            ></select>
+          </div>
+
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onclick="openNewMonthModal()"
+              class="px-3 py-1.5 rounded-xl bg-sage-600 text-white text-xs font-semibold hover:bg-sage-700 transition cursor-pointer"
+            >
+              + Mês
+            </button>
+            <button
+              type="button"
+              onclick="deleteMonth(appState.activeMonth)"
+              class="px-2.5 py-1.5 rounded-xl bg-white border border-red-200 text-red-600 text-xs font-semibold hover:bg-red-50 transition cursor-pointer"
+            >
+              - Mês
+            </button>
+            <button
+              type="button"
+              onclick="exportJSON()"
+              class="px-2.5 py-1.5 rounded-xl bg-white border border-slatebrand-200 text-slatebrand-700 text-xs font-medium hover:bg-slatebrand-50 transition cursor-pointer"
+            >
+              JSON
+            </button>
+            <button
+              type="button"
+              onclick="exportCSV()"
+              class="px-2.5 py-1.5 rounded-xl bg-white border border-slatebrand-200 text-slatebrand-700 text-xs font-medium hover:bg-slatebrand-50 transition cursor-pointer"
+            >
+              CSV
+            </button>
+            <button
+              type="button"
+              onclick="restoreDefaultData()"
+              class="px-2.5 py-1.5 rounded-xl bg-white border border-slatebrand-200 text-slatebrand-600 text-xs font-medium hover:bg-slatebrand-50 transition cursor-pointer"
+            >
+              Limpar Mês
+            </button>
+          </div>
+        </div>
+
+        <!-- Sub-abas Conjuntas e Individuais -->
+        <div id="topSubTabs" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-0.5"></div>
+      </div>
+    </header>
+
+    <!-- Conteúdo Principal -->
+    <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-5 space-y-5">
+
+      <!-- ================================================================= -->
+      <!-- VIEW 1: INÍCIO / DASHBOARD                                        -->
+      <!-- ================================================================= -->
+      <section id="view-dashboard" class="space-y-5">
+
+        <!-- Cards Individuais + Tudo Junto (Casal) -->
+        <div id="coupleSplitBanner" class="bg-white rounded-2xl border border-slatebrand-200 p-4 shadow-soft space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold text-slatebrand-800">
+                Visão Conjunta &amp; Individual — <span id="splitMonthLabel" class="text-sage-700">Dez/2026</span>
+              </h2>
+              <p class="text-[11px] text-slatebrand-500">
+                Toque em uma pessoa para filtrar ou em Tudo Junto para ver o consolidado.
+              </p>
+            </div>
+            <button
+              type="button"
+              onclick="setDashboardScope('all')"
+              class="text-xs font-semibold text-sage-700 hover:underline cursor-pointer shrink-0"
+            >
+              Tudo Junto
+            </button>
+          </div>
+          <div id="coupleSplitCards" class="grid grid-cols-1 sm:grid-cols-3 gap-3 tabular-nums"></div>
+        </div>
+
+        <!-- 4 KPIs -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 tabular-nums">
+          <div class="bg-white rounded-2xl border border-slatebrand-200 p-4 shadow-soft">
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-slatebrand-500">A Receber (Previsto)</p>
+            <p id="kpiIncomeTotal" class="text-xl sm:text-2xl font-bold text-slatebrand-800 mt-1">R$ 0,00</p>
+            <p id="kpiIncomeSub" class="text-[11px] text-slatebrand-500 mt-1">Recebido: R$ 0,00 · Falta: R$ 0,00</p>
+            <p id="kpiIncomeDelta" class="text-[11px] text-slatebrand-500 mt-1"></p>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slatebrand-200 p-4 shadow-soft">
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-slatebrand-500">Total a Pagar (Contas)</p>
+            <p id="kpiExpenseTotal" class="text-xl sm:text-2xl font-bold text-slatebrand-800 mt-1">R$ 0,00</p>
+            <p id="kpiExpenseSub" class="text-[11px] text-slatebrand-500 mt-1">Pago: R$ 0,00 · Falta: R$ 0,00</p>
+            <p id="kpiExpenseDelta" class="text-[11px] text-slatebrand-500 mt-1"></p>
+          </div>
+
+          <div id="kpiForecastBox" class="bg-white rounded-2xl border border-sage-200 p-4 shadow-soft">
+            <div class="flex items-center justify-between gap-1">
+              <p class="text-[11px] font-semibold uppercase tracking-wider text-sage-700">Sobra Prevista</p>
+              <span id="kpiForecastPill" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sage-100 text-sage-700">Positiva</span>
+            </div>
+            <p id="kpiForecastValue" class="text-xl sm:text-2xl font-bold text-sage-700 mt-1">R$ 0,00</p>
+            <p id="kpiForecastSub" class="text-[11px] text-slatebrand-500 mt-1">Previsto a receber - contas</p>
+            <p id="kpiForecastDelta" class="text-[11px] text-slatebrand-500 mt-1"></p>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slatebrand-200 p-4 shadow-soft">
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-slatebrand-500">Sobra em Caixa</p>
+            <p id="kpiCashValue" class="text-xl sm:text-2xl font-bold text-slatebrand-800 mt-1">R$ 0,00</p>
+            <p id="kpiCashSub" class="text-[11px] text-slatebrand-500 mt-1">Já recebido - já pago</p>
+            <p id="kpiCashDelta" class="text-[11px] text-slatebrand-500 mt-1"></p>
+          </div>
+        </div>
+
+        <!-- Vale Alimentação isolado da sobra em dinheiro -->
+        <div class="bg-white rounded-2xl border border-sage-200 p-4 shadow-soft flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 tabular-nums">
+          <div>
+            <div class="flex items-center gap-2">
+              <h3 class="text-sm font-bold text-slatebrand-800">Vale Alimentação</h3>
+              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-sage-50 text-sage-700 border border-sage-200">
+                Separado da sobra em conta
+              </span>
+            </div>
+            <p class="text-xs text-slatebrand-500 mt-0.5">
+              Crédito: <strong id="vaSummaryCredit" class="text-slatebrand-800">R$ 0,00</strong> ·
+              Gasto: <strong id="vaSummarySpent" class="text-slatebrand-800">R$ 0,00</strong>
+            </p>
+          </div>
+          <div class="flex items-center justify-between sm:justify-end gap-4">
+            <div class="sm:text-right">
+              <p class="text-[10px] font-semibold uppercase tracking-wider text-sage-700">Saldo VA</p>
+              <p id="vaSummaryBalance" class="text-lg font-bold text-sage-700">R$ 0,00</p>
+            </div>
+            <button
+              type="button"
+              onclick="switchMainNav('va')"
+              class="px-3 py-2 rounded-xl bg-sage-50 text-sage-700 border border-sage-200 text-xs font-semibold hover:bg-sage-100 cursor-pointer"
+            >
+              Gerenciar VA
+            </button>
+          </div>
+        </div>
+
+        <!-- Gráfico Comparativo Mensal -->
+        <div class="bg-white rounded-2xl border border-slatebrand-200 p-4 sm:p-5 shadow-soft">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 mb-3">
+            <div>
+              <h2 class="text-base font-bold text-slatebrand-800">Comparativo Mensal</h2>
+              <p class="text-xs text-slatebrand-500">Toque ou passe o mouse nas barras para ver detalhes e variação</p>
+            </div>
+            <div class="inline-flex rounded-xl bg-slatebrand-100 p-1 self-start sm:self-auto">
+              <button
+                type="button"
+                id="modeBtnPlanned"
+                onclick="setChartMode('planned')"
+                class="px-3 py-1 text-xs font-semibold rounded-lg transition cursor-pointer bg-white text-slatebrand-800 shadow-soft"
+              >
+                Previsto
+              </button>
+              <button
+                type="button"
+                id="modeBtnActual"
+                onclick="setChartMode('actual')"
+                class="px-3 py-1 text-xs font-semibold rounded-lg transition cursor-pointer text-slatebrand-600"
+              >
+                Realizado
+              </button>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-4 text-[11px] text-slatebrand-600 mb-2">
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-[#2C3E50]"></span>Entradas</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-[#7A8B99]"></span>Contas</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-[#3B6E5C]"></span>Sobra</span>
+          </div>
+
+          <div class="relative w-full h-56 sm:h-64">
+            <canvas id="comparisonCanvas" class="chart-canvas cursor-crosshair"></canvas>
+            <div
+              id="chartTooltip"
+              class="hidden pointer-events-none absolute z-20 bg-slatebrand-800 text-white rounded-xl px-3 py-2 text-xs shadow-card border border-slatebrand-700 tabular-nums max-w-[240px]"
+            ></div>
+          </div>
+        </div>
+
+        <!-- Simulador Rápido + Categorias -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div class="lg:col-span-5 bg-white rounded-2xl border border-slatebrand-200 p-4 sm:p-5 shadow-soft flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <h2 class="text-base font-bold text-slatebrand-800">Simulador Rápido</h2>
+                <button type="button" onclick="resetSim()" class="text-xs font-semibold text-sage-700 hover:underline cursor-pointer">
+                  Zerar
+                </button>
+              </div>
+              <p class="text-xs text-slatebrand-500 mb-4">Simule alterações nas entradas e contas do mês ativo</p>
+
+              <div class="space-y-3.5 tabular-nums">
+                <div>
+                  <div class="flex justify-between text-xs font-medium mb-1">
+                    <span class="text-slatebrand-700">Ajuste de entradas</span>
+                    <span id="simIncVal" class="font-semibold text-sage-700">R$ 0,00</span>
+                  </div>
+                  <input id="simIncSlider" type="range" min="-5000" max="10000" step="50" value="0" oninput="updateSim()" class="w-full sage-range cursor-pointer" />
+                </div>
+
+                <div>
+                  <div class="flex justify-between text-xs font-medium mb-1">
+                    <span class="text-slatebrand-700">Ajuste de contas</span>
+                    <span id="simExpVal" class="font-semibold text-slatebrand-800">R$ 0,00</span>
+                  </div>
+                  <input id="simExpSlider" type="range" min="-4000" max="6000" step="50" value="0" oninput="updateSim()" class="w-full sage-range cursor-pointer" />
+                </div>
+              </div>
+            </div>
+
+            <div class="mt-4 p-3.5 rounded-xl bg-slatebrand-50 border border-slatebrand-200 tabular-nums">
+              <div class="flex justify-between text-[11px] text-slatebrand-500">
+                <span>Sobra simulada</span>
+                <span id="simRateLabel" class="font-semibold text-slatebrand-700">0,0%</span>
+              </div>
+              <p id="simResultVal" class="text-xl font-bold text-sage-700 mt-0.5">R$ 0,00</p>
+              <p id="simDetailVal" class="text-[11px] text-slatebrand-500 mt-1">Entradas: R$ 0,00 · Contas: R$ 0,00</p>
+            </div>
+          </div>
+
+          <div class="lg:col-span-7 bg-white rounded-2xl border border-slatebrand-200 p-4 sm:p-5 shadow-soft">
+            <h2 class="text-base font-bold text-slatebrand-800 mb-1">Gastos por Categoria</h2>
+            <p class="text-xs text-slatebrand-500 mb-3.5">Distribuição das contas do mês ativo</p>
+            <div id="categoryCardsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3 tabular-nums"></div>
+          </div>
+        </div>
+
+        <!-- Tabela Comparativa Mensal -->
+        <div class="bg-white rounded-2xl border border-slatebrand-200 p-4 sm:p-5 shadow-soft">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 class="text-base font-bold text-slatebrand-800">Histórico Comparativo Mensal</h2>
+              <p class="text-xs text-slatebrand-500">Toque em um mês para torná-lo ativo</p>
+            </div>
+            <button
+              type="button"
+              onclick="openNewMonthModal()"
+              class="px-3 py-1.5 rounded-xl bg-sage-600 text-white text-xs font-semibold hover:bg-sage-700 transition cursor-pointer"
+            >
+              + Adicionar Mês
+            </button>
+          </div>
+          <div id="monthlyComparisonTable" class="overflow-x-auto"></div>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- VIEW 2: LANÇAMENTOS (ENTRADAS, CONTAS A PAGAR E TRANSFERÊNCIAS)   -->
+      <!-- ================================================================= -->
+      <section id="view-entries" class="hidden space-y-5">
+
+        <!-- Valores a Receber -->
+        <div class="bg-white rounded-2xl border border-slatebrand-200 p-4 sm:p-5 shadow-soft">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+              <h2 class="text-base sm:text-lg font-bold text-slatebrand-800">
+                Valores a Receber — <span class="active-month-lbl text-sage-700">Dez/2026</span>
+              </h2>
+              <p class="text-xs text-slatebrand-500">A Receber = 0 se Recebido, senão max(0, Previsto - Recebido)</p>
+            </div>
+            <span class="text-xs font-semibold px-3 py-1.5 rounded-xl bg-sage-50 text-sage-700 border border-sage-200 tabular-nums">
+              Falta receber: <strong id="recPendingBadge">R$ 0,00</strong>
+            </span>
+          </div>
+
+          <form id="receivableForm" onsubmit="handleSaveReceivable(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 p-3.5 rounded-2xl bg-slatebrand-50 border border-slatebrand-200 mb-4">
+            <input type="hidden" id="recId" />
+            <div class="lg:col-span-2">
+              <label for="recDate" class="block text-[11px] font-semibold text-slatebrand-700 mb-1">Data</label>
+              <input type="date" id="recDate" required class="w-full rounded-xl border border-slatebrand-300 bg-white px-3 py-2 text-xs sm:text-sm" />
+            </div>
+            <div class="lg:col-span-2">
+              <label for="recDescription" class="block text-[11px] font-semibold text-slatebrand-700 mb-1">Descrição</label>
+              <input type="text" id="recDescription" required placeholder="Ex.: Salário" class="w-full rounded-xl border border-slatebrand-300 bg-white px-3 py-2 text-xs sm:text-sm" />
+            </div>
+            <div class="lg:col-span-2">
+              <label for="recOrigin" class="block text-[11px] font-semibold text-slatebrand-700 mb-1">Origem</label>
+              <select id="recOrigin" class="w-full rounded-xl border border-slatebrand-300 bg-white px-3 py-2 text-xs sm:text-sm">
+                <option value="Salário">Salário</option>
+                <option value="Freelas e Extras">Freelas e Extras</option>
+                <option value="Rendimentos">Rendimentos</option>
+                <option value="Reembolsos">Reembolsos</option>
+                <option value="Outros">Outros</option>
+              </select>
+            </div>
+            <div class="lg:col-span-2">
+              <label for="recBank" class="block text-[11px] font-semibold text-slatebrand-700 mb-1">Banco</label>
+              <select id="recBank" class="w-full rounded-xl border border-slatebrand-300 bg-white px-2.5 py-2 text-xs sm:text-sm"></select>
+            </div>
+            <div id="recOwnerField" class="lg:col-span-1">
+              <label for="recOwner" class="block text-[11px] font-semibold text-slatebrand-700 mb-1">Pessoa</label>
+              <select id="recOwner" class="w-full rounded-xl border border-slatebrand-300 bg-white px-2 py-2 text-xs sm:text-sm"></select>
+            </div>
+            <div class="lg:col-span-1">
+              <label for="recStatus" class="block text-[11px] font-semibold text-slatebrand-700 mb-1">Status</label>
+              <select id="recStatus" onchange="onRecStatusChange()" class="w-full rounded-xl border border-slatebrand-300 bg-white px-2 py-2 text-xs sm:text-sm">
+                <option value="A Receber">A Receber</option>
+                <option value="Parcial">Parcial</option>
+                <option value="Recebido">Recebido</option>
+              </select>
+            </div>
+            <div class="lg:col-span-1">
+              <label for="recExpected" class="block text-[11px] font-semibold text-slatebrand-700 mb-1">Previsto</label>
+              <input type="number" id="recExpected" required min="0" step="0.01" placeholder="0,00" oninput="onRecStatusChange(true)" class="w-full rounded-xl border border-slatebrand-300 bg-white px-2.5 py-2 text-xs sm:text-sm tabular-nums" />
+            </div>
+            <div class="lg:col-span-1">
+              <label for="recReceived" class="block text-[11px] font-semibold text-slatebrand-700 mb-1">Recebido</label>
+              <input type="number" id="recReceived" required min="0" step="0.01" placeholder="0,00" oninput="updateRecPreview()" class="w-full rounded-xl border border-slatebrand-300 bg-white px-2.5 py-2 text-xs sm:text-sm tabular-nums" />
+            </div>
+
+            <div class="lg:col-span-12 flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slatebrand-200/70">
+              <span class="text-xs text-slatebrand-600 tabular-nums">
+                Saldo a receber deste item: <strong id="recCalcPreview" class="text-sage-700">R$ 0,00</strong>
+              </span>
+              <div class="flex items-center gap-2">
+                <button type="button" id="recCancelBtn" onclick="resetRecForm()" class="hidden px-3 py-1.5 rounded-xl border border-slatebrand-300 bg-white text-xs font-medium cursor-pointer">
+                  Cancelar
+                </button>
+                <button type="submit" id="recSubmitBtn" class="px-4 py-2 rounded-xl bg-sage-600 text-white text-xs font-semibold hover:bg-sage-700 cursor-pointer">
+                  Salvar Entrada
+                </button>
+              </div>
+            </div>
+          </form>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse min-w-[740px] tabular-nums">
+              <thead>
+                <tr class="border-b border-slatebrand-200 text-[11px] font-semibold uppercase tracking-wider text-slatebrand-500 bg-slatebrand-50">
+                  <th class="py-2.5 px-3">Data</th>
+                  <th class="py-2.5 px-3">Descrição</th>
+                  <th class="py-2.5 px-3">Origem</th>
+                  <th class="py-2.5 px-3">Banco</th>
+                  <th class="py-2.5 px-3 owner-col">Pessoa</th>
+                  <th class="py-2.5 px-3">Status</th>
+                  <th class="py-2.5 px-3 text-right">Previsto</th>
+                  <th class="py-2.5 px-3 text-right">Recebido</th>
+                  <th class="py-2.5 px-3 text-right">A Receber</th>
+                  <th class="py-2.5 px-3 text-center">Ações</th>
+                </tr>
+              </thead>
+              <tbody id="receivablesTbody" class="divide-y divide-slatebrand-100 text-xs sm:text-sm"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Contas a Pagar -->
+        <div class="bg-white rounded-2xl border border-slatebrand-200 p-4 sm:p-5 shadow-soft">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+              <h2 class="text-base sm:text-lg font-bold text-slatebrand-800">
+                Contas a Pagar — <span class="active-month-lbl text-slatebrand-800">Dez/2026</span>
+              </h2>
+              <p class="text-xs text-slatebrand-500">Saldo a Pagar = 0 se Pago, senão max(0, Total - Pago)</p>
+            </div>
+            <span class="text-xs font-semibold px-3 py-1.5 rounded-xl bg-slatebrand-100 text-slatebrand-800 border border-slatebrand-200 tabular-nums">
+              Falta pagar: <strong id="payRemainingBadge">R$ 0,00</strong>
+            </span>
+          </div>
+
+          <form id="payableForm" onsubmit="handleSavePayable(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 p-3.5 rounded-2xl bg-slatebrand-50 border border-slatebrand-200 mb-4">
+            <input type="hidden" id="payId" />
+            <div class="lg:col-span-2">
+              <label for="payDueDate" class="block text-[11px] font-semibold text-slatebrand-700 mb-1">Vencimento</label>
+              <input type="date" id="payDueDate" required class="w-full rounded-xl border border-slatebrand-300 bg-white px-3 py-2 text-xs sm:text-sm" />
+            </div>
+            <div class="lg:col-span-2">
+              <label for="payDescription" class="block text-[11px] font-semibold text-slatebrand-700 mb-1">Descrição</label>
+              <input type="text" id="payDescription" required placeholder="Ex.: Aluguel, Fatura" class="w-full rounded-xl border border-slatebrand-300 bg-white px-3 py-2 text-xs sm:text-sm" />
+            </div>
+            <div class="lg:col-span-2">
+              <label for="payCategory" class="block text-[11px] font-semibold text-slatebrand-700 mb-1">Categoria</label>
+              <select id="payCategory" onchange="togglePayCardField()" class="w-full rounded-xl border border-slatebrand-300 bg-white px-2.5 py-2 text-xs sm:text-sm">
+                <option value="Moradia">Moradia</option>
+                <option value="Contas de Consumo">Contas de Consumo</option>
+                <option value="Alimentação">Alimentação</option>
+                <option value="Cartão de Crédito">Cartão de Crédito</option>
+                <option value="Parcelas e Dívidas">Parcelas e Dívidas</option>
+                <option value="Outros Gastos">Outros Gastos</option>
+              </select>
+            </div>
+            <div class="lg:col-span-1">
+              <label for="payBank" class="block text-[11px] font-semibold text-slatebrand-700 mb-1">Banco</label>
+              <select id="payBank" class="w-full rounded-xl border border-slatebrand-300 bg-white px-2 py-2 text-xs sm:text-sm"></select>
+            </div>
+            <div id="payCardField" class="lg:col-span-2">
+              <label for="payCard" class="block text-[11px] font-semibold text-slatebrand-700 mb-1">Cartão de Crédito</label>
+              <select id="payCard" class="w-full rounded-xl border border-slatebrand-300 bg-white px-2.5 py-2 text-xs sm:text-sm"></select>
+            </div>
+            <div id="payOwnerField" class="lg:col-span-1">
+              <label for="payOwner" class="block text-[11px] font-semibold text-slatebrand-700 mb-1">Pessoa</label>
+              <select id="payOwner" class="w-full rounded-xl border border-slatebrand-300 bg-white px-2 py-2 text-xs sm:text-sm"></select>
+            </div>
+            <div class="lg:col-span-1">
+              <label for="payStatus" class="block text-[11px] font-semibold text-slatebrand-700 mb-1">Status</label>
+              <select id="payStatus" onchange="onPayStatusChange()" class="w-full rounded-xl border border-slatebrand-300 bg-white px-2 py-2 text-xs sm:text-sm">
+                <option value="A Pagar">A Pagar</option>
+                <option value="Parcial">Parcial</option>
+                <option value="Pago">Pago</option>
+              </select>
+            </div>
+            <div class="lg:col-span-1">
+              <label for="payTotal" class="block text-[11px] font-semibold text-slatebrand-700 mb-1">Total</label>
+              <input type="number" id="payTotal" required min="0" step="0.01" placeholder="0,00" oninput="onPayStatusChange(true)" class="w-full rounded-xl border border-slatebrand-300 bg-white px-2 py-2 text-xs sm:text-sm tabular-nums" />
+            </div>
+            <div class="lg:col-span-1">
+              <label for="payPaid" class="block text-[11px] font-semibold text-slatebrand-700 mb-1">Pago</label>
+              <input type="number" id="payPaid" required min="0" step="0.01" placeholder="0,00" oninput="updatePayPreview()" class="w-full rounded-xl border border-slatebrand-300 bg-white px-2 py-2 text-xs sm:text-sm tabular-nums" />
+            </div>
+
+            <div id="payRepeatBox" class="lg:col-span-12 flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-white border border-slatebrand-200/90">
+              <label class="inline-flex items-center gap-2 text-xs font-semibold text-slatebrand-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  id="payRepeatEnabled"
+                  onchange="togglePayRepeatMonths()"
+                  class="rounded border-slatebrand-300 text-sage-600 focus:ring-sage-600 cursor-pointer"
+                />
+                <span>Repetir esta conta nos próximos meses</span>
+              </label>
+
+              <div id="payRepeatMonthsWrap" class="hidden flex items-center gap-2 text-xs text-slatebrand-700">
+                <label for="payRepeatMonths" class="font-medium whitespace-nowrap">Repetir por:</label>
+                <select
+                  id="payRepeatMonths"
+                  class="rounded-lg border border-slatebrand-300 bg-slatebrand-50 px-2.5 py-1.5 text-xs font-semibold text-slatebrand-800 cursor-pointer"
+                >
+                  <option value="1">+1 mês</option>
+                  <option value="2">+2 meses</option>
+                  <option value="3" selected>+3 meses</option>
+                  <option value="6">+6 meses</option>
+                  <option value="12">+12 meses</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="lg:col-span-12 flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slatebrand-200/70">
+              <span class="text-xs text-slatebrand-600 tabular-nums">
+                Saldo a pagar desta conta: <strong id="payCalcPreview" class="text-slatebrand-800">R$ 0,00</strong>
+              </span>
+              <div class="flex items-center gap-2">
+                <button type="button" id="payCancelBtn" onclick="resetPayForm()" class="hidden px-3 py-1.5 rounded-xl border border-slatebrand-300 bg-white text-xs font-medium cursor-pointer">
+                  Cancelar
+                </button>
+                <button type="submit" id="paySubmitBtn" class="px-4 py-2 rounded-xl bg-slatebrand-800 text-white text-xs font-semibold hover:bg-slatebrand-700 cursor-pointer">
+                  Salvar Conta
+                </button>
+              </div>
+            </div>
+          </form>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse min-w-[820px] tabular-nums">
+              <thead>
+                <tr class="border-b border-slatebrand-200 text-[11px] font-semibold uppercase tracking-wider text-slatebrand-500 bg-slatebrand-50">
+                  <th class="py-2.5 px-3">Vencimento</th>
+                  <th class="py-2.5 px-3">Descrição</th>
+                  <th class="py-2.5 px-3">Categoria</th>
+                  <th class="py-2.5 px-3">Banco</th>
+                  <th class="py-2.5 px-3">Cartão</th>
+                  <th class="py-2.5 px-3 owner-col">Pessoa</th>
+                  <th class="py-2.5 px-3">Status</th>
+                  <th class="py-2.5 px-3 text-right">Total</th>
+                  <th class="py-2.5 px-3 text-right">Pago</th>
+                  <th class="py-2.5 px-3 text-right">A Pagar</th>
+                  <th class="py-2.5 px-3 text-center">Ações</th>
+                </tr>
+              </thead>
+              <tbody id="payablesTbody" class="divide-y divide-slatebrand-100 text-xs sm:text-sm"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Transferências entre Contas (Bancos) -->
+        <div class="bg-white rounded-2xl border border-slatebrand-200 p-4 sm:p-5 shadow-soft">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+              <h2 class="text-base sm:text-lg font-bold text-slatebrand-800">
+                Transferências entre Contas — <span class="active-month-lbl text-sage-700">Dez/2026</span>
+              </h2>
+              <p class="text-xs text-slatebrand-500">Movimentações internas entre bancos cadastrados no mês ativo</p>
+            </div>
+            <span class="text-xs font-semibold px-3 py-1.5 rounded-xl bg-slatebrand-100 text-slatebrand-800 border border-slatebrand-200 tabular-nums">
+              Total transferido: <strong id="trfTotalBadge">R$ 0,00</strong>
+            </span>
+          </div>
+
+          <form id="transferForm" onsubmit="handleSaveTransfer(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 p-3.5 rounded-2xl bg-slatebrand-50 border border-slatebrand-200 mb-4">
+            <input type="hidden" id="trfId" />
+            <div class="lg:col-span-2">
+              <label for="trfDate" class="block text-[11px] font-semibold text-slatebrand-700 mb-1">Data</label>
+              <input type="date" id="trfDate" required class="w-full rounded-xl border border-slatebrand-300 bg-white px-3 py-2 text-xs sm:text-sm" />
+            </div>
+            <div class="lg:col-span-3">
+              <label for="trfFromBank" class="block text-[11px] font-semibold text-slatebrand-700 mb-1">Banco de Origem</label>
+              <select id="trfFromBank" class="w-full rounded-xl border border-slatebrand-300 bg-white px-3 py-2 text-xs sm:text-sm"></select>
+            </div>
+            <div class="lg:col-span-3">
+              <label for="trfToBank" class="block text-[11px] font-semibold text-slatebrand-700 mb-1">Banco de Destino</label>
+              <select id="trfToBank" class="w-full rounded-xl border border-slatebrand-300 bg-white px-3 py-2 text-xs sm:text-sm"></select>
+            </div>
+            <div class="lg:col-span-2">
+              <label for="trfAmount" class="block text-[11px] font-semibold text-slatebrand-700 mb-1">Valor (R$)</label>
+              <input type="number" id="trfAmount" required min="0.01" step="0.01" placeholder="0,00" class="w-full rounded-xl border border-slatebrand-300 bg-white px-3 py-2 text-xs sm:text-sm tabular-nums" />
+            </div>
+            <div class="lg:col-span-2">
+              <label for="trfNote" class="block text-[11px] font-semibold text-slatebrand-700 mb-1">Descrição</label>
+              <input type="text" id="trfNote" placeholder="Ex.: Reserva" class="w-full rounded-xl border border-slatebrand-300 bg-white px-3 py-2 text-xs sm:text-sm" />
+            </div>
+
+            <div class="lg:col-span-12 flex justify-end gap-2 pt-2 border-t border-slatebrand-200/70">
+              <button type="button" id="trfCancelBtn" onclick="resetTransferForm()" class="hidden px-3 py-1.5 rounded-xl border border-slatebrand-300 bg-white text-xs font-medium cursor-pointer">
+                Cancelar
+              </button>
+              <button type="submit" id="trfSubmitBtn" class="px-4 py-2 rounded-xl bg-sage-600 text-white text-xs font-semibold hover:bg-sage-700 cursor-pointer">
+                Registrar Transferência
+              </button>
+            </div>
+          </form>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse min-w-[620px] tabular-nums">
+              <thead>
+                <tr class="border-b border-slatebrand-200 text-[11px] font-semibold uppercase tracking-wider text-slatebrand-500 bg-slatebrand-50">
+                  <th class="py-2.5 px-3">Data</th>
+                  <th class="py-2.5 px-3">Origem</th>
+                  <th class="py-2.5 px-3">Destino</th>
+                  <th class="py-2.5 px-3">Descrição</th>
+                  <th class="py-2.5 px-3 text-right">Valor</th>
+                  <th class="py-2.5 px-3 text-center">Ações</th>
+                </tr>
+              </thead>
+              <tbody id="transfersTbody" class="divide-y divide-slatebrand-100 text-xs sm:text-sm"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- VIEW 3: VALE ALIMENTAÇÃO                                          -->
+      <!-- ================================================================= -->
+      <section id="view-va" class="hidden space-y-5">
+        <div class="bg-white rounded-2xl border border-slatebrand-200 p-4 sm:p-5 shadow-soft">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+              <h2 class="text-base sm:text-lg font-bold text-slatebrand-800">
+                Vale Alimentação — <span class="active-month-lbl text-sage-700">Dez/2026</span>
+              </h2>
+              <p class="text-xs text-slatebrand-500">Créditos e gastos do VA ficam separados da sobra em dinheiro do mês</p>
+            </div>
+            <span class="text-xs font-semibold px-3 py-1.5 rounded-xl bg-sage-50 text-sage-700 border border-sage-200 tabular-nums">
+              Saldo VA: <strong id="vaTabBalance">R$ 0,00</strong>
+            </span>
+          </div>
+
+          <form id="vaForm" onsubmit="handleSaveVA(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 p-3.5 rounded-2xl bg-slatebrand-50 border border-slatebrand-200 mb-4">
+            <input type="hidden" id="vaId" />
+            <div class="lg:col-span-2">
+              <label for="vaDate" class="block text-[11px] font-semibold text-slatebrand-700 mb-1">Data</label>
+              <input type="date" id="vaDate" required class="w-full rounded-xl border border-slatebrand-300 bg-white px-3 py-2 text-xs sm:text-sm" />
+            </div>
+            <div class="lg:col-span-3">
+              <label for="vaDescription" class="block text-[11px] font-semibold text-slatebrand-700 mb-1">Descrição</label>
+              <input type="text" id="vaDescription" required placeholder="Ex.: Crédito VA, Mercado" class="w-full rounded-xl border border-slatebrand-300 bg-white px-3 py-2 text-xs sm:text-sm" />
+            </div>
+            <div class="lg:col-span-2">
+              <label for="vaType" class="block text-[11px] font-semibold text-slatebrand-700 mb-1">Tipo</label>
+              <select id="vaType" class="w-full rounded-xl border border-slatebrand-300 bg-white px-3 py-2 text-xs sm:text-sm">
+                <option value="Crédito Recebido">Crédito Recebido</option>
+                <option value="Gasto no VA">Gasto no VA</option>
+              </select>
+            </div>
+            <div id="vaOwnerField" class="lg:col-span-1">
+              <label for="vaOwner" class="block text-[11px] font-semibold text-slatebrand-700 mb-1">Pessoa</label>
+              <select id="vaOwner" class="w-full rounded-xl border border-slatebrand-300 bg-white px-2 py-2 text-xs sm:text-sm"></select>
+            </div>
+            <div class="lg:col-span-2">
+              <label for="vaSource" class="block text-[11px] font-semibold text-slatebrand-700 mb-1">Local / Origem</label>
+              <input type="text" id="vaSource" placeholder="Ex.: Empresa, Supermercado" class="w-full rounded-xl border border-slatebrand-300 bg-white px-3 py-2 text-xs sm:text-sm" />
+            </div>
+            <div class="lg:col-span-2">
+              <label for="vaAmount" class="block text-[11px] font-semibold text-slatebrand-700 mb-1">Valor (R$)</label>
+              <input type="number" id="vaAmount" required min="0.01" step="0.01" placeholder="0,00" class="w-full rounded-xl border border-slatebrand-300 bg-white px-3 py-2 text-xs sm:text-sm tabular-nums" />
+            </div>
+
+            <div class="lg:col-span-12 flex justify-end gap-2 pt-2 border-t border-slatebrand-200/70">
+              <button type="button" id="vaCancelBtn" onclick="resetVaForm()" class="hidden px-3 py-1.5 rounded-xl border border-slatebrand-300 bg-white text-xs font-medium cursor-pointer">
+                Cancelar
+              </button>
+              <button type="submit" id="vaSubmitBtn" class="px-4 py-2 rounded-xl bg-sage-600 text-white text-xs font-semibold hover:bg-sage-700 cursor-pointer">
+                Salvar VA
+              </button>
+            </div>
+          </form>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse min-w-[640px] tabular-nums">
+              <thead>
+                <tr class="border-b border-slatebrand-200 text-[11px] font-semibold uppercase tracking-wider text-slatebrand-500 bg-slatebrand-50">
+                  <th class="py-2.5 px-3">Data</th>
+                  <th class="py-2.5 px-3">Descrição</th>
+                  <th class="py-2.5 px-3">Tipo</th>
+                  <th class="py-2.5 px-3 owner-col">Pessoa</th>
+                  <th class="py-2.5 px-3">Local / Origem</th>
+                  <th class="py-2.5 px-3 text-right">Valor</th>
+                  <th class="py-2.5 px-3 text-right">Saldo VA</th>
+                  <th class="py-2.5 px-3 text-center">Ações</th>
+                </tr>
+              </thead>
+              <tbody id="vaTbody" class="divide-y divide-slatebrand-100 text-xs sm:text-sm"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- VIEW 4: ESPAÇO (PESSOAS, BANCOS, CARTÕES E MODO CASAL/SOLTEIRO)    -->
+      <!-- ================================================================= -->
+      <section id="view-space" class="hidden space-y-5">
+        <div class="bg-white rounded-2xl border border-slatebrand-200 p-4 sm:p-6 shadow-soft space-y-6">
+          <div>
+            <h2 class="text-lg font-bold text-slatebrand-800">Pessoas, Bancos, Cartões &amp; Modo de Uso</h2>
+            <p class="text-xs text-slatebrand-500 mt-0.5">
+              Personalize pessoas, bancos e cartões de crédito, e alterne entre <strong>Casal</strong> ou <strong>Solteiro</strong>.
+            </p>
+          </div>
+
+          <!-- Casal vs Solteiro -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button
+              type="button"
+              id="spaceModeCoupleBtn"
+              onclick="handleChangeAccountType('couple')"
+              class="p-4 rounded-2xl border text-left transition cursor-pointer"
+            >
+              <p class="text-sm font-bold text-slatebrand-800">Modo Casal / Compartilhado</p>
+              <p class="text-xs text-slatebrand-500 mt-1">
+                Separa gastos e entradas de cada pessoa e mantém Tudo Junto.
+              </p>
+            </button>
+            <button
+              type="button"
+              id="spaceModeSingleBtn"
+              onclick="handleChangeAccountType('single')"
+              class="p-4 rounded-2xl border text-left transition cursor-pointer"
+            >
+              <p class="text-sm font-bold text-slatebrand-800">Modo Solteiro</p>
+              <p class="text-xs text-slatebrand-500 mt-1">
+                Foco individual: mostra tudo diretamente no seu painel sem divisão por pessoa.
+              </p>
+            </button>
+          </div>
+
+          <!-- Gerenciador de Pessoas -->
+          <div class="p-4 rounded-2xl bg-slatebrand-50 border border-slatebrand-200 space-y-3.5">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <p class="text-xs font-bold uppercase tracking-wider text-slatebrand-600">Pessoas</p>
+                <p class="text-xs text-slatebrand-500">Adicione, renomeie ou remova pessoas</p>
+              </div>
+              <span id="peopleCountBadge" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-white border border-slatebrand-200 text-slatebrand-700">
+                0 pessoas
+              </span>
+            </div>
+
+            <form id="addPersonForm" onsubmit="handleAddPerson(event)" class="flex flex-col sm:flex-row gap-2">
+              <input
+                type="text"
+                id="newPersonNameInput"
+                required
+                maxlength="32"
+                placeholder="Nome da pessoa (ex.: Lucas, Ana)"
+                class="flex-1 rounded-xl border border-slatebrand-300 bg-white px-3.5 py-2 text-xs sm:text-sm"
+              />
+              <button type="submit" class="px-4 py-2 rounded-xl bg-sage-600 text-white text-xs sm:text-sm font-semibold hover:bg-sage-700 cursor-pointer shrink-0">
+                + Adicionar Pessoa
+              </button>
+            </form>
+
+            <div id="peopleManagerList" class="space-y-2"></div>
+          </div>
+
+          <!-- Gerenciador de Bancos -->
+          <div class="p-4 rounded-2xl bg-slatebrand-50 border border-slatebrand-200 space-y-3.5">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <p class="text-xs font-bold uppercase tracking-wider text-slatebrand-600">Bancos (Entradas, Saídas e Transferências)</p>
+                <p class="text-xs text-slatebrand-500">Saldo líquido do mês = recebido + transferências recebidas − pago − transferências enviadas</p>
+              </div>
+              <span id="banksCountBadge" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-white border border-slatebrand-200 text-slatebrand-700">
+                0 bancos
+              </span>
+            </div>
+
+            <form id="addBankForm" onsubmit="handleAddBank(event)" class="flex flex-col sm:flex-row gap-2">
+              <input
+                type="text"
+                id="newBankNameInput"
+                required
+                maxlength="32"
+                placeholder="Nome do banco (ex.: Nubank, Itaú, Inter)"
+                class="flex-1 rounded-xl border border-slatebrand-300 bg-white px-3.5 py-2 text-xs sm:text-sm"
+              />
+              <button type="submit" class="px-4 py-2 rounded-xl bg-slatebrand-800 text-white text-xs sm:text-sm font-semibold hover:bg-slatebrand-700 cursor-pointer shrink-0">
+                + Adicionar Banco
+              </button>
+            </form>
+
+            <div id="banksManagerList" class="space-y-2"></div>
+          </div>
+
+          <!-- Gerenciador de Cartões de Crédito -->
+          <div class="p-4 rounded-2xl bg-slatebrand-50 border border-slatebrand-200 space-y-3.5">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <p class="text-xs font-bold uppercase tracking-wider text-slatebrand-600">Cartões de Crédito</p>
+                <p class="text-xs text-slatebrand-500">Cadastre quantos cartões quiser e veja o total lançado no mês ativo</p>
+              </div>
+              <span id="cardsCountBadge" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-white border border-slatebrand-200 text-slatebrand-700">
+                0 cartões
+              </span>
+            </div>
+
+            <form id="addCardForm" onsubmit="handleAddCreditCard(event)" class="flex flex-col sm:flex-row gap-2">
+              <input
+                type="text"
+                id="newCardNameInput"
+                required
+                maxlength="32"
+                placeholder="Nome do cartão (ex.: Nubank, Inter, XP)"
+                class="flex-1 rounded-xl border border-slatebrand-300 bg-white px-3.5 py-2 text-xs sm:text-sm"
+              />
+              <button type="submit" class="px-4 py-2 rounded-xl bg-slatebrand-800 text-white text-xs sm:text-sm font-semibold hover:bg-slatebrand-700 cursor-pointer shrink-0">
+                + Adicionar Cartão
+              </button>
+            </form>
+
+            <div id="cardsManagerList" class="space-y-2"></div>
+          </div>
+
+          <!-- Código do Espaço -->
+          <div class="p-4 rounded-2xl bg-slatebrand-50 border border-slatebrand-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <p class="text-xs font-bold uppercase tracking-wider text-slatebrand-500">Código do Espaço</p>
+              <div class="flex items-center gap-2 mt-1">
+                <span id="currentSpaceCodeBadge" class="text-base font-bold text-slatebrand-800 tabular-nums">CASAL-1234</span>
+                <button type="button" onclick="copySpaceCode()" class="text-xs font-semibold text-sage-700 hover:underline cursor-pointer">
+                  Copiar
+                </button>
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <input
+                type="text"
+                id="joinSpaceCodeInput"
+                placeholder="Código (ex.: CASAL-9012)"
+                class="rounded-xl border border-slatebrand-300 bg-white px-3 py-2 text-xs text-slatebrand-800 uppercase"
+              />
+              <button type="button" onclick="handleJoinSpaceByCode()" class="px-3.5 py-2 rounded-xl bg-slatebrand-800 text-white text-xs font-semibold hover:bg-slatebrand-700 cursor-pointer">
+                Entrar
+              </button>
+            </div>
+          </div>
+
+          <!-- Status do Firebase -->
+          <div class="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-sage-50/70 border border-sage-200">
+            <div>
+              <p class="text-xs font-bold text-slatebrand-800">Sincronização Firebase Auth &amp; Firestore</p>
+              <p id="spaceFirebaseStatusText" class="text-xs text-slatebrand-600 mt-0.5"></p>
+            </div>
+            <button
+              type="button"
+              onclick="openFirebaseModal()"
+              class="px-4 py-2 rounded-xl bg-white border border-sage-300 text-sage-700 text-xs font-semibold hover:bg-sage-100 cursor-pointer"
+            >
+              Configurar Chaves
+            </button>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Bottom Navigation Bar -->
+    <nav aria-label="Navegação inferior" class="fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-slatebrand-200 pb-[var(--safe-bottom)]">
+      <div class="max-w-5xl mx-auto grid grid-cols-4 px-1">
+        <button
+          type="button"
+          id="nav-dashboard"
+          onclick="switchMainNav('dashboard')"
+          class="flex flex-col items-center justify-center py-2.5 text-[11px] font-semibold cursor-pointer text-sage-700"
+        >
+          <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+          </svg>
+          Início
+        </button>
+
+        <button
+          type="button"
+          id="nav-entries"
+          onclick="switchMainNav('entries')"
+          class="flex flex-col items-center justify-center py-2.5 text-[11px] font-semibold cursor-pointer text-slatebrand-500"
+        >
+          <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+          </svg>
+          Lançamentos
+        </button>
+
+        <button
+          type="button"
+          id="nav-va"
+          onclick="switchMainNav('va')"
+          class="flex flex-col items-center justify-center py-2.5 text-[11px] font-semibold cursor-pointer text-slatebrand-500"
+        >
+          <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          Vale VA
+        </button>
+
+        <button
+          type="button"
+          id="nav-space"
+          onclick="switchMainNav('space')"
+          class="flex flex-col items-center justify-center py-2.5 text-[11px] font-semibold cursor-pointer text-slatebrand-500"
+        >
+          <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+          Espaço
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MÓDULO FIREBASE OPCIONAL (AUTH + FIRESTORE REALTIME)                  -->
+  <!-- ===================================================================== -->
+  <script type="module">
+    import { initializeApp, getApps, deleteApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import {
+      getAuth,
+      onAuthStateChanged,
+      signInWithEmailAndPassword,
+      createUserWithEmailAndPassword,
+      signOut,
+      updateProfile
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      getDoc,
+      setDoc,
+      onSnapshot
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const FB_CONFIG_STORAGE_KEY = 'app_fin_firebase_config_v1';
+
+    let fbAuth = null;
+    let fbDb = null;
+    let unsubscribeSpaceDoc = null;
+
+    window.FirebaseBridge = {
+      isConfigured: () => Boolean(fbAuth && fbDb),
+      getStoredConfigRaw: () => localStorage.getItem(FB_CONFIG_STORAGE_KEY) || '',
+      saveConfigAndInit: async (rawInput) => {
+        const parsed = parseFirebaseConfig(rawInput);
+        if (!parsed || !parsed.apiKey || !parsed.projectId) {
+          throw new Error('Configuração inválida: informe ao menos apiKey e projectId.');
+        }
+        localStorage.setItem(FB_CONFIG_STORAGE_KEY, JSON.stringify(parsed, null, 2));
+        await initFirebaseWithConfig(parsed);
+        return parsed;
+      },
+      clearConfig: async () => {
+        localStorage.removeItem(FB_CONFIG_STORAGE_KEY);
+        if (unsubscribeSpaceDoc) {
+          unsubscribeSpaceDoc();
+          unsubscribeSpaceDoc = null;
+        }
+        for (const appInstance of getApps()) {
+          await deleteApp(appInstance);
+        }
+        fbAuth = null;
+        fbDb = null;
+        window.onFirebaseStateChanged?.(false, null);
+      },
+      signInEmail: async (email, password) => {
+        if (!fbAuth) throw new Error('Firebase não configurado.');
+        const cred = await signInWithEmailAndPassword(fbAuth, email, password);
+        return cred.user;
+      },
+      registerEmail: async (name, email, password) => {
+        if (!fbAuth) throw new Error('Firebase não configurado.');
+        const cred = await createUserWithEmailAndPassword(fbAuth, email, password);
+        if (name) {
+          await updateProfile(cred.user, { displayName: name });
+        }
+        return cred.user;
+      },
+      signOutUser: async () => {
+        if (unsubscribeSpaceDoc) {
+          unsubscribeSpaceDoc();
+          unsubscribeSpaceDoc = null;
+        }
+        if (fbAuth && fbAuth.currentUser) {
+          await signOut(fbAuth);
+        }
+      },
+      subscribeToSpace: (spaceCode, defaultPayload, onRemoteUpdate) => {
+        if (!fbDb || !spaceCode) return;
+        if (unsubscribeSpaceDoc) {
+          unsubscribeSpaceDoc();
+          unsubscribeSpaceDoc = null;
+        }
+        const docRef = doc(fbDb, 'sharedSpaces', spaceCode.toUpperCase());
+
+        getDoc(docRef).then((snap) => {
+          if (!snap.exists() && defaultPayload) {
+            setDoc(docRef, {
+              ...defaultPayload,
+              spaceCode: spaceCode.toUpperCase(),
+              updatedAt: new Date().toISOString()
+            }, { merge: true }).catch((err) => console.error('Erro ao inicializar espaço:', err));
+          }
+        }).catch((err) => console.error('Erro ao ler espaço:', err));
+
+        unsubscribeSpaceDoc = onSnapshot(
+          docRef,
+          (snap) => {
+            if (snap.exists()) {
+              onRemoteUpdate(snap.data());
+            }
+          },
+          (err) => console.error('Erro no listener do Firestore:', err)
+        );
+      },
+      pushSpaceData: async (spaceCode, payload) => {
+        if (!fbDb || !spaceCode) return;
+        const docRef = doc(fbDb, 'sharedSpaces', spaceCode.toUpperCase());
+        await setDoc(docRef, {
+          ...payload,
+          spaceCode: spaceCode.toUpperCase(),
+          updatedAt: new Date().toISOString()
+        }, { merge: true });
+      }
+    };
+
+    function parseFirebaseConfig(raw) {
+      if (!raw || !raw.trim()) return null;
+      const trimmed = raw.trim();
+      try {
+        return JSON.parse(trimmed);
+      } catch (_) {
+        const extract = (key) => {
+          const match = trimmed.match(new RegExp(`['"]?${key}['"]?\\s*:\\s*['"]([^'"]+)['"]`));
+          return match ? match[1] : '';
+        };
+        const cfg = {
+          apiKey: extract('apiKey'),
+          authDomain: extract('authDomain'),
+          projectId: extract('projectId'),
+          storageBucket: extract('storageBucket'),
+          messagingSenderId: extract('messagingSenderId'),
+          appId: extract('appId')
+        };
+        return cfg.apiKey ? cfg : null;
+      }
+    }
+
+    async function initFirebaseWithConfig(cfg) {
+      if (unsubscribeSpaceDoc) {
+        unsubscribeSpaceDoc();
+        unsubscribeSpaceDoc = null;
+      }
+      for (const appInstance of getApps()) {
+        await deleteApp(appInstance);
+      }
+      const app = initializeApp(cfg);
+      fbAuth = getAuth(app);
+      fbDb = getFirestore(app);
+
+      onAuthStateChanged(fbAuth, (user) => {
+        window.onFirebaseStateChanged?.(true, user || null);
+      });
+    }
+
+    const savedRaw = localStorage.getItem(FB_CONFIG_STORAGE_KEY);
+    const savedParsed = parseFirebaseConfig(savedRaw || '');
+    if (savedParsed && savedParsed.apiKey && savedParsed.projectId) {
+      initFirebaseWithConfig(savedParsed).catch((err) => console.error('Falha ao iniciar Firebase:', err));
+    }
+  </script>
+
+  <!-- ===================================================================== -->
+  <!-- LÓGICA PRINCIPAL DO APLICATIVO                                        -->
+  <!-- ===================================================================== -->
+  <script>
+    const APP_STATE_KEY = 'app_fin_casais_solteiros_consolidado_v1';
+    const DEFAULT_MONTH = '2026-12';
+
+    const MONTH_PT = {
+      '01': 'Jan', '02': 'Fev', '03': 'Mar', '04': 'Abr',
+      '05': 'Mai', '06': 'Jun', '07': 'Jul', '08': 'Ago',
+      '09': 'Set', '10': 'Out', '11': 'Nov', '12': 'Dez'
+    };
+
+    const CATEGORIES = [
+      { name: 'Moradia', color: '#2C3E50' },
+      { name: 'Contas de Consumo', color: '#5D7082' },
+      { name: 'Alimentação', color: '#3B6E5C' },
+      { name: 'Cartão de Crédito', color: '#7A8B99' },
+      { name: 'Parcelas e Dívidas', color: '#8C6D46' },
+      { name: 'Outros Gastos', color: '#94A3B8' }
+    ];
+
+    let authUiMode = 'login';
+    let authAccountChoice = 'couple';
+    let chartHitZones = [];
+    let isApplyingRemoteSnapshot = false;
+    let deferredInstallPrompt = null;
+
+    let appState = loadAppState();
+
+    // Suporte a instalação como PWA quando servido em contexto compatível
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      const btn = document.getElementById('installPwaBtn');
+      if (btn) btn.classList.remove('hidden');
+    });
+
+    async function handleInstallPWA() {
+      if (!deferredInstallPrompt) {
+        showToast('Use o menu do navegador > Adicionar à tela inicial para instalar.', 'info');
+        return;
+      }
+      deferredInstallPrompt.prompt();
+      await deferredInstallPrompt.userChoice.catch(() => {});
+      deferredInstallPrompt = null;
+      const btn = document.getElementById('installPwaBtn');
+      if (btn) btn.classList.add('hidden');
+    }
+
+    function formatMonthLabel(key) {
+      if (!key || typeof key !== 'string') return 'Mês';
+      const [y, m] = key.split('-');
+      return `${MONTH_PT[m] || m}/${y}`;
+    }
+
+    function createEmptyMonthObj(key) {
+      return {
+        key,
+        receivables: [],
+        payables: [],
+        transfers: [],
+        valeAlimentacao: []
+      };
+    }
+
+    function getDefaultPeople(accountType = 'couple') {
+      if (accountType === 'single') {
+        return [{ id: 'p-eu', name: 'Eu' }];
+      }
+      return [
+        { id: 'p-1', name: 'Pessoa 1' },
+        { id: 'p-2', name: 'Pessoa 2' }
+      ];
+    }
+
+    function getDefaultBanks() {
+      return [
+        { id: 'bank-1', name: 'Conta Principal' },
+        { id: 'bank-2', name: 'Conta Reserva' }
+      ];
+    }
+
+    function getDefaultCreditCards() {
+      return [
+        { id: 'card-1', name: 'Cartão Principal' }
+      ];
+    }
+
+    function getInitialState() {
+      return {
+        authenticated: false,
+        user: {
+          uid: 'demo-user',
+          name: 'Usuário',
+          email: 'usuario@exemplo.com'
+        },
+        accountType: 'couple', // 'couple' | 'single'
+        people: getDefaultPeople('couple'),
+        banks: getDefaultBanks(),
+        creditCards: getDefaultCreditCards(),
+        spaceCode: 'CASAL-1234',
+        mainNav: 'dashboard', // 'dashboard' | 'entries' | 'va' | 'space'
+        dashboardScope: 'all', // 'all' | person.id
+        chartMode: 'planned', // 'planned' | 'actual'
+        activeMonth: DEFAULT_MONTH,
+        months: {
+          [DEFAULT_MONTH]: createEmptyMonthObj(DEFAULT_MONTH)
+        }
+      };
+    }
+
+    function normalizePeopleList(rawPeople, accountType = 'couple') {
+      if (Array.isArray(rawPeople) && rawPeople.length > 0) {
+        return rawPeople
+          .filter((p) => p && p.id)
+          .map((p, idx) => ({
+            id: String(p.id),
+            name: String(p.name || `Pessoa ${idx + 1}`).trim() || `Pessoa ${idx + 1}`
+          }));
+      }
+      return getDefaultPeople(accountType);
+    }
+
+    function normalizeBanks(rawBanks) {
+      if (Array.isArray(rawBanks) && rawBanks.length > 0) {
+        return rawBanks
+          .filter((b) => b && b.id)
+          .map((b, idx) => ({
+            id: String(b.id),
+            name: String(b.name || `Banco ${idx + 1}`).trim() || `Banco ${idx + 1}`
+          }));
+      }
+      return getDefaultBanks();
+    }
+
+    function normalizeCreditCards(rawCards) {
+      if (Array.isArray(rawCards) && rawCards.length > 0) {
+        return rawCards
+          .filter((c) => c && c.id)
+          .map((c, idx) => ({
+            id: String(c.id),
+            name: String(c.name || `Cartão ${idx + 1}`).trim() || `Cartão ${idx + 1}`
+          }));
+      }
+      return getDefaultCreditCards();
+    }
+
+    function getPersonName(personId) {
+      const list = appState.people || [];
+      return (list.find((p) => p.id === personId) || list[0] || { name: 'Pessoa' }).name;
+    }
+
+    function getBankName(bankId) {
+      if (!bankId) return '—';
+      const found = (appState.banks || []).find((b) => b.id === bankId);
+      return found ? found.name : '—';
+    }
+
+    function getCreditCardName(cardId) {
+      if (!cardId) return '—';
+      const found = (appState.creditCards || []).find((c) => c.id === cardId);
+      return found ? found.name : '—';
+    }
+
+    function normalizeOwnerId(owner) {
+      const list = appState.people || [];
+      if (list.some((p) => p.id === owner)) return owner;
+      if (owner === 'Pessoa 2' || owner === 'p2') {
+        return list[1]?.id || list[0]?.id || 'p-1';
+      }
+      return list[0]?.id || 'p-1';
+    }
+
+    function normalizeScopeValue(scope) {
+      if (!scope || scope === 'all') return 'all';
+      if ((appState.people || []).some((p) => p.id === scope)) return scope;
+      return 'all';
+    }
+
+    function loadAppState() {
+      try {
+        const raw = localStorage.getItem(APP_STATE_KEY);
+        if (!raw) return getInitialState();
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed.months !== 'object' || Object.keys(parsed.months).length === 0) {
+          return getInitialState();
+        }
+        const sorted = Object.keys(parsed.months).sort();
+        const activeMonth = parsed.months[parsed.activeMonth]
+          ? parsed.activeMonth
+          : (parsed.months[DEFAULT_MONTH] ? DEFAULT_MONTH : sorted[sorted.length - 1]);
+        const accountType = parsed.accountType === 'single' ? 'single' : 'couple';
+        const people = normalizePeopleList(parsed.people, accountType);
+        const banks = normalizeBanks(parsed.banks);
+        const creditCards = normalizeCreditCards(parsed.creditCards);
+
+        const normalizedMonths = {};
+        sorted.forEach((k) => {
+          const mObj = parsed.months[k] || {};
+          normalizedMonths[k] = {
+            key: k,
+            receivables: Array.isArray(mObj.receivables) ? mObj.receivables.map((r) => ({ ...r, owner: normalizeOwnerId(r.owner) })) : [],
+            payables: Array.isArray(mObj.payables) ? mObj.payables.map((p) => ({ ...p, owner: normalizeOwnerId(p.owner) })) : [],
+            transfers: Array.isArray(mObj.transfers) ? mObj.transfers : [],
+            valeAlimentacao: Array.isArray(mObj.valeAlimentacao) ? mObj.valeAlimentacao.map((v) => ({ ...v, owner: normalizeOwnerId(v.owner) })) : []
+          };
+        });
+
+        const merged = {
+          ...getInitialState(),
+          ...parsed,
+          accountType,
+          people,
+          banks,
+          creditCards,
+          activeMonth,
+          months: normalizedMonths
+        };
+        merged.dashboardScope = normalizeScopeValue(parsed.dashboardScope);
+        return merged;
+      } catch (err) {
+        console.error('Erro ao carregar estado:', err);
+        return getInitialState();
+      }
+    }
+
+    function saveAppState(syncCloud = true) {
+      try {
+        localStorage.setItem(APP_STATE_KEY, JSON.stringify(appState));
+        if (syncCloud && !isApplyingRemoteSnapshot && window.FirebaseBridge?.isConfigured() && appState.authenticated) {
+          window.FirebaseBridge.pushSpaceData(appState.spaceCode, {
+            accountType: appState.accountType,
+            people: appState.people,
+            banks: appState.banks,
+            creditCards: appState.creditCards,
+            activeMonth: appState.activeMonth,
+            months: appState.months
+          }).catch((err) => console.error('Erro ao sincronizar no Firestore:', err));
+        }
+      } catch (err) {
+        console.error('Erro ao salvar estado:', err);
+      }
+    }
+
+    // =========================================================================
+    // AUTENTICAÇÃO E FIREBASE
+    // =========================================================================
+    function setAuthMode(mode) {
+      authUiMode = mode === 'register' ? 'register' : 'login';
+      const tabLogin = document.getElementById('authTabLogin');
+      const tabReg = document.getElementById('authTabRegister');
+      const nameField = document.getElementById('authNameField');
+      const submitBtn = document.getElementById('authSubmitBtn');
+
+      if (authUiMode === 'login') {
+        tabLogin.className = 'py-2 text-xs sm:text-sm font-semibold rounded-xl transition cursor-pointer bg-white text-slatebrand-800 shadow-soft';
+        tabReg.className = 'py-2 text-xs sm:text-sm font-semibold rounded-xl transition cursor-pointer text-slatebrand-600 hover:text-slatebrand-800';
+        nameField.classList.add('hidden');
+        submitBtn.textContent = 'Entrar no Dashboard';
+      } else {
+        tabReg.className = 'py-2 text-xs sm:text-sm font-semibold rounded-xl transition cursor-pointer bg-white text-slatebrand-800 shadow-soft';
+        tabLogin.className = 'py-2 text-xs sm:text-sm font-semibold rounded-xl transition cursor-pointer text-slatebrand-600 hover:text-slatebrand-800';
+        nameField.classList.remove('hidden');
+        submitBtn.textContent = 'Criar Conta e Continuar';
+      }
+      hideAuthError();
+    }
+
+    function setAuthAccountType(type) {
+      authAccountChoice = type === 'single' ? 'single' : 'couple';
+      const coupleBtn = document.getElementById('authChoiceCouple');
+      const singleBtn = document.getElementById('authChoiceSingle');
+      if (authAccountChoice === 'couple') {
+        coupleBtn.className = 'p-3 rounded-2xl border text-left transition cursor-pointer border-sage-600 bg-sage-50/80 ring-1 ring-sage-600';
+        singleBtn.className = 'p-3 rounded-2xl border text-left transition cursor-pointer border-slatebrand-200 bg-white hover:bg-slatebrand-50';
+      } else {
+        singleBtn.className = 'p-3 rounded-2xl border text-left transition cursor-pointer border-sage-600 bg-sage-50/80 ring-1 ring-sage-600';
+        coupleBtn.className = 'p-3 rounded-2xl border text-left transition cursor-pointer border-slatebrand-200 bg-white hover:bg-slatebrand-50';
+      }
+    }
+
+    function showAuthError(msg) {
+      const el = document.getElementById('authErrorMsg');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.remove('hidden');
+    }
+
+    function hideAuthError() {
+      const el = document.getElementById('authErrorMsg');
+      if (el) el.classList.add('hidden');
+    }
+
+    async function handleAuthSubmit(event) {
+      event.preventDefault();
+      hideAuthError();
+
+      const nameInput = (document.getElementById('authNameInput').value || '').trim();
+      const email = (document.getElementById('authEmailInput').value || '').trim();
+      const password = document.getElementById('authPasswordInput').value || '';
+
+      try {
+        if (window.FirebaseBridge?.isConfigured()) {
+          const fbUser = authUiMode === 'register'
+            ? await window.FirebaseBridge.registerEmail(nameInput || email.split('@')[0], email, password)
+            : await window.FirebaseBridge.signInEmail(email, password);
+
+          const resolvedName = nameInput || fbUser.displayName || email.split('@')[0] || 'Usuário';
+          appState.authenticated = true;
+          appState.accountType = authAccountChoice;
+          appState.people = authAccountChoice === 'single'
+            ? [{ id: 'p-eu', name: resolvedName.charAt(0).toUpperCase() + resolvedName.slice(1) }]
+            : getDefaultPeople('couple');
+          appState.dashboardScope = 'all';
+          appState.spaceCode = authAccountChoice === 'couple'
+            ? (appState.spaceCode.startsWith('CASAL-') ? appState.spaceCode : `CASAL-${fbUser.uid.slice(0, 4).toUpperCase()}`)
+            : `SOLO-${fbUser.uid.slice(0, 4).toUpperCase()}`;
+          appState.user = {
+            uid: fbUser.uid,
+            name: resolvedName,
+            email: fbUser.email || email
+          };
+          saveAppState(false);
+          connectFirestoreForCurrentSpace();
+          showAppShell();
+          showToast('Conectado ao Firebase com sucesso!', 'success');
+        } else {
+          const derivedName = nameInput || email.split('@')[0] || 'Usuário';
+          const formattedName = derivedName.charAt(0).toUpperCase() + derivedName.slice(1);
+          appState.authenticated = true;
+          appState.accountType = authAccountChoice;
+          appState.people = authAccountChoice === 'single'
+            ? [{ id: 'p-eu', name: formattedName }]
+            : getDefaultPeople('couple');
+          appState.dashboardScope = 'all';
+          appState.spaceCode = authAccountChoice === 'couple' ? 'CASAL-1234' : 'SOLO-0001';
+          appState.user = {
+            uid: `local-${Date.now()}`,
+            name: formattedName,
+            email
+          };
+          saveAppState(false);
+          showAppShell();
+          showToast('Sessão iniciada com sucesso.', 'info');
+        }
+      } catch (err) {
+        console.error('Erro de autenticação:', err);
+        showAuthError(err.message || 'Não foi possível autenticar.');
+      }
+    }
+
+    function quickDemoLogin(type) {
+      hideAuthError();
+      const isSingle = type === 'single';
+      appState.authenticated = true;
+      appState.accountType = isSingle ? 'single' : 'couple';
+      appState.people = getDefaultPeople(isSingle ? 'single' : 'couple');
+      appState.dashboardScope = 'all';
+      appState.spaceCode = isSingle ? 'SOLO-0001' : 'CASAL-1234';
+      appState.user = isSingle
+        ? { uid: 'demo-single', name: 'Eu', email: 'solteiro@app.local' }
+        : { uid: 'demo-couple', name: getPersonName('p-1'), email: 'casal@app.local' };
+      saveAppState(false);
+      showAppShell();
+      showToast(isSingle ? 'Modo Solteiro ativado.' : 'Modo Casal ativado.', 'success');
+    }
+
+    async function handleLogout() {
+      try {
+        if (window.FirebaseBridge?.isConfigured()) {
+          await window.FirebaseBridge.signOutUser();
+        }
+      } catch (err) {
+        console.error('Erro ao sair:', err);
+      }
+      appState.authenticated = false;
+      saveAppState(false);
+      showAuthScreen();
+    }
+
+    function connectFirestoreForCurrentSpace() {
+      if (!window.FirebaseBridge?.isConfigured() || !appState.authenticated) return;
+      window.FirebaseBridge.subscribeToSpace(
+        appState.spaceCode,
+        {
+          accountType: appState.accountType,
+          people: appState.people,
+          banks: appState.banks,
+          creditCards: appState.creditCards,
+          activeMonth: appState.activeMonth,
+          months: appState.months
+        },
+        (remoteData) => {
+          if (!remoteData || typeof remoteData.months !== 'object') return;
+          isApplyingRemoteSnapshot = true;
+          appState.months = remoteData.months;
+          if (remoteData.accountType === 'single' || remoteData.accountType === 'couple') {
+            appState.accountType = remoteData.accountType;
+          }
+          if (Array.isArray(remoteData.people) && remoteData.people.length > 0) {
+            appState.people = normalizePeopleList(remoteData.people, appState.accountType);
+          }
+          if (Array.isArray(remoteData.banks) && remoteData.banks.length > 0) {
+            appState.banks = normalizeBanks(remoteData.banks);
+          }
+          if (Array.isArray(remoteData.creditCards) && remoteData.creditCards.length > 0) {
+            appState.creditCards = normalizeCreditCards(remoteData.creditCards);
+          }
+          if (remoteData.activeMonth && appState.months[remoteData.activeMonth]) {
+            appState.activeMonth = remoteData.activeMonth;
+          }
+          localStorage.setItem(APP_STATE_KEY, JSON.stringify(appState));
+          renderAll();
+          isApplyingRemoteSnapshot = false;
+        }
+      );
+    }
+
+    window.onFirebaseStateChanged = (isConnected, fbUser) => {
+      updateFirebaseBadges();
+      if (isConnected && fbUser && appState.authenticated) {
+        appState.user = {
+          uid: fbUser.uid,
+          name: fbUser.displayName || fbUser.email?.split('@')[0] || 'Usuário',
+          email: fbUser.email || ''
+        };
+        saveAppState(false);
+        connectFirestoreForCurrentSpace();
+        renderAll();
+      }
+    };
+
+    function openFirebaseModal() {
+      const modal = document.getElementById('firebaseConfigModal');
+      const textarea = document.getElementById('firebaseConfigTextarea');
+      const fb = document.getElementById('firebaseModalFeedback');
+      if (textarea) textarea.value = window.FirebaseBridge?.getStoredConfigRaw() || '';
+      if (fb) {
+        fb.textContent = window.FirebaseBridge?.isConfigured()
+          ? 'Status: Conectado ao Firebase.'
+          : 'Status: Sem chaves configuradas (usando armazenamento local).';
+      }
+      if (modal) modal.classList.remove('hidden');
+    }
+
+    function closeFirebaseModal() {
+      const modal = document.getElementById('firebaseConfigModal');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    async function handleSaveFirebaseConfig(event) {
+      event.preventDefault();
+      const raw = document.getElementById('firebaseConfigTextarea').value;
+      const fb = document.getElementById('firebaseModalFeedback');
+      try {
+        await window.FirebaseBridge.saveConfigAndInit(raw);
+        updateFirebaseBadges();
+        closeFirebaseModal();
+        showToast('Chaves do Firebase salvas e conectadas!', 'success');
+      } catch (err) {
+        if (fb) {
+          fb.textContent = err.message || 'Erro ao validar configuração.';
+          fb.className = 'text-xs mt-1.5 text-red-600 font-medium';
+        }
+      }
+    }
+
+    async function clearFirebaseConfig() {
+      await window.FirebaseBridge.clearConfig();
+      updateFirebaseBadges();
+      closeFirebaseModal();
+      showToast('Voltou para o modo local.', 'info');
+    }
+
+    function updateFirebaseBadges() {
+      const connected = Boolean(window.FirebaseBridge?.isConfigured());
+      const authDot = document.getElementById('authFirebaseDot');
+      const authLbl = document.getElementById('authFirebaseLabel');
+      const headSync = document.getElementById('headerSyncBadge');
+      const spaceTxt = document.getElementById('spaceFirebaseStatusText');
+
+      if (authDot) authDot.className = `w-2 h-2 rounded-full ${connected ? 'bg-sage-600' : 'bg-amber-500'}`;
+      if (authLbl) authLbl.textContent = connected ? 'Firebase' : 'Local';
+      if (headSync) {
+        headSync.textContent = connected ? 'Firestore' : 'Local';
+        headSync.className = connected
+          ? 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-sage-100 text-sage-700'
+          : 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slatebrand-100 text-slatebrand-600';
+      }
+      if (spaceTxt) {
+        spaceTxt.textContent = connected
+          ? 'Conectado ao Firebase Authentication e Cloud Firestore em tempo real.'
+          : 'Salvando localmente no navegador. Configure as chaves do Firebase quando quiser sincronizar na nuvem.';
+      }
+    }
+
+    function showAuthScreen() {
+      document.getElementById('authScreen').classList.remove('hidden');
+      document.getElementById('appShell').classList.add('hidden');
+      updateFirebaseBadges();
+    }
+
+    function showAppShell() {
+      document.getElementById('authScreen').classList.add('hidden');
+      document.getElementById('appShell').classList.remove('hidden');
+      resetRecForm();
+      resetPayForm();
+      resetTransferForm();
+      resetVaForm();
+      renderAll();
+    }
+
+    // =========================================================================
+    // NAVEGAÇÃO, MESES E CLONAGEM
+    // =========================================================================
+    function switchMainNav(navKey) {
+      appState.mainNav = ['dashboard', 'entries', 'va', 'space'].includes(navKey) ? navKey : 'dashboard';
+      saveAppState(false);
+
+      ['dashboard', 'entries', 'va', 'space'].forEach((k) => {
+        const view = document.getElementById(`view-${k}`);
+        const navBtn = document.getElementById(`nav-${k}`);
+        if (view) view.classList.toggle('hidden', k !== appState.mainNav);
+        if (navBtn) {
+          navBtn.className = k === appState.mainNav
+            ? 'flex flex-col items-center justify-center py-2.5 text-[11px] font-bold cursor-pointer text-sage-700'
+            : 'flex flex-col items-center justify-center py-2.5 text-[11px] font-semibold cursor-pointer text-slatebrand-500';
+        }
+      });
+
+      renderAll();
+    }
+
+    function setDashboardScope(scope) {
+      appState.dashboardScope = appState.accountType === 'single' ? 'all' : normalizeScopeValue(scope);
+      saveAppState(false);
+      renderAll();
+    }
+
+    function getSortedMonthKeys() {
+      return Object.keys(appState.months).sort();
+    }
+
+    function getCurrentMonth() {
+      const keys = getSortedMonthKeys();
+      if (!appState.months[appState.activeMonth] && keys.length > 0) {
+        appState.activeMonth = keys[keys.length - 1];
+      }
+      if (!appState.months[appState.activeMonth]) {
+        appState.months[DEFAULT_MONTH] = createEmptyMonthObj(DEFAULT_MONTH);
+        appState.activeMonth = DEFAULT_MONTH;
+      }
+      return appState.months[appState.activeMonth];
+    }
+
+    function getPreviousMonthKey(monthKey) {
+      const keys = getSortedMonthKeys();
+      const idx = keys.indexOf(monthKey);
+      return idx > 0 ? keys[idx - 1] : null;
+    }
+
+    function addMonthsToKey(monthKey, offset) {
+      const [yStr, mStr] = String(monthKey || DEFAULT_MONTH).split('-');
+      const baseYear = Number(yStr) || 2026;
+      const baseMonthIndex = (Number(mStr) || 12) - 1;
+      const total = baseYear * 12 + baseMonthIndex + (Number(offset) || 0);
+      const targetYear = Math.floor(total / 12);
+      const targetMonth = (total % 12) + 1;
+      return `${targetYear}-${String(targetMonth).padStart(2, '0')}`;
+    }
+
+    function handleSelectMonth(monthKey) {
+      if (!appState.months[monthKey]) return;
+      appState.activeMonth = monthKey;
+      saveAppState(true);
+      resetRecForm();
+      resetPayForm();
+      resetTransferForm();
+      resetVaForm();
+      renderAll();
+      showToast(`Mês ativo: ${formatMonthLabel(monthKey)}.`, 'info');
+    }
+
+    function openNewMonthModal() {
+      const modal = document.getElementById('newMonthModal');
+      const picker = document.getElementById('newMonthPicker');
+      const select = document.getElementById('cloneSourceSelect');
+      const presetsBox = document.getElementById('newMonthQuickPresets');
+      const batchSel = document.getElementById('newMonthBatchCount');
+      if (!modal || !picker || !select) return;
+
+      const keys = getSortedMonthKeys();
+      const lastKey = keys[keys.length - 1] || DEFAULT_MONTH;
+      const nextMonth = addMonthsToKey(lastKey, 1);
+
+      picker.value = nextMonth;
+      if (batchSel) batchSel.value = '1';
+      updateNewMonthPreview();
+      picker.oninput = updateNewMonthPreview;
+
+      if (presetsBox) {
+        const relativeShortcuts = [
+          { label: '+1 mês', key: addMonthsToKey(lastKey, 1) },
+          { label: '+2 meses', key: addMonthsToKey(lastKey, 2) },
+          { label: '+3 meses', key: addMonthsToKey(lastKey, 3) },
+          { label: '+6 meses', key: addMonthsToKey(lastKey, 6) },
+          { label: '+12 meses', key: addMonthsToKey(lastKey, 12) }
+        ];
+        const year2027Months = Array.from({ length: 12 }, (_, idx) => {
+          const mNum = String(idx + 1).padStart(2, '0');
+          return { label: `${MONTH_PT[mNum]}/2027`, key: `2027-${mNum}` };
+        });
+
+        const allPresets = [...relativeShortcuts, ...year2027Months];
+        presetsBox.innerHTML = allPresets.map((item) => `
+          <button
+            type="button"
+            onclick="applyMonthPreset('${item.key}')"
+            class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-slatebrand-200 bg-slatebrand-50 text-slatebrand-700 hover:bg-sage-50 hover:text-sage-700 hover:border-sage-300 cursor-pointer"
+          >
+            ${item.label}
+          </button>
+        `).join('');
+      }
+
+      select.innerHTML = [
+        `<option value="blank">Criar mês em branco</option>`,
+        ...keys.slice().reverse().map((k) => {
+          const sel = k === appState.activeMonth ? 'selected' : '';
+          return `<option value="${k}" ${sel}>Clonar lançamentos de ${formatMonthLabel(k)}</option>`;
+        })
+      ].join('');
+
+      toggleCloneOptions();
+      modal.classList.remove('hidden');
+    }
+
+    function applyMonthPreset(monthKey) {
+      const picker = document.getElementById('newMonthPicker');
+      if (picker && /^\d{4}-\d{2}$/.test(monthKey)) {
+        picker.value = monthKey;
+        updateNewMonthPreview();
+      }
+    }
+
+    function closeNewMonthModal() {
+      const modal = document.getElementById('newMonthModal');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    function updateNewMonthPreview() {
+      const picker = document.getElementById('newMonthPicker');
+      const preview = document.getElementById('newMonthPreviewLabel');
+      if (picker && preview && picker.value) {
+        preview.textContent = formatMonthLabel(picker.value);
+      }
+    }
+
+    function toggleCloneOptions() {
+      const select = document.getElementById('cloneSourceSelect');
+      const box = document.getElementById('cloneResetStatusBox');
+      if (select && box) {
+        box.classList.toggle('hidden', select.value === 'blank');
+      }
+    }
+
+    function handleCreateMonth(event) {
+      event.preventDefault();
+      const startKey = (document.getElementById('newMonthPicker').value || '').trim();
+      const batchCount = Math.max(1, Number(document.getElementById('newMonthBatchCount')?.value) || 1);
+      const sourceKey = document.getElementById('cloneSourceSelect').value;
+      const resetRealized = document.getElementById('cloneResetRealized').checked;
+
+      if (!/^\d{4}-\d{2}$/.test(startKey)) {
+        showToast('Escolha um mês válido.', 'error');
+        return;
+      }
+
+      let createdCount = 0;
+      for (let i = 0; i < batchCount; i++) {
+        const targetKey = addMonthsToKey(startKey, i);
+        if (appState.months[targetKey]) continue;
+
+        let receivables = [];
+        let payables = [];
+        let transfers = [];
+        let valeAlimentacao = [];
+
+        if (sourceKey !== 'blank' && appState.months[sourceKey]) {
+          const src = appState.months[sourceKey];
+          receivables = (src.receivables || []).map((r, idx) => {
+            const day = (r.date && r.date.split('-')[2]) || '05';
+            const exp = Number(r.expectedAmount) || 0;
+            return {
+              ...r,
+              id: `rec-${targetKey}-${Date.now()}-${i}-${idx}`,
+              date: `${targetKey}-${day}`,
+              status: resetRealized ? 'A Receber' : r.status,
+              receivedAmount: resetRealized ? 0 : (Number(r.receivedAmount) || 0)
+            };
+          });
+
+          payables = (src.payables || []).map((p, idx) => {
+            const day = (p.dueDate && p.dueDate.split('-')[2]) || '15';
+            return {
+              ...p,
+              id: `pay-${targetKey}-${Date.now()}-${i}-${idx}`,
+              dueDate: `${targetKey}-${day}`,
+              status: resetRealized ? 'A Pagar' : p.status,
+              paidAmount: resetRealized ? 0 : (Number(p.paidAmount) || 0)
+            };
+          });
+
+          transfers = (src.transfers || []).map((t, idx) => {
+            const day = (t.date && t.date.split('-')[2]) || '10';
+            return {
+              ...t,
+              id: `trf-${targetKey}-${Date.now()}-${i}-${idx}`,
+              date: `${targetKey}-${day}`
+            };
+          });
+
+          valeAlimentacao = (src.valeAlimentacao || []).map((v, idx) => {
+            const day = (v.date && v.date.split('-')[2]) || '05';
+            return {
+              ...v,
+              id: `va-${targetKey}-${Date.now()}-${i}-${idx}`,
+              date: `${targetKey}-${day}`
+            };
+          });
+        }
+
+        appState.months[targetKey] = {
+          key: targetKey,
+          receivables,
+          payables,
+          transfers,
+          valeAlimentacao
+        };
+        createdCount += 1;
+      }
+
+      appState.activeMonth = startKey;
+      saveAppState(true);
+      closeNewMonthModal();
+      resetRecForm();
+      resetPayForm();
+      resetTransferForm();
+      resetVaForm();
+      renderAll();
+
+      if (createdCount > 0) {
+        showToast(
+          createdCount === 1
+            ? `Mês ${formatMonthLabel(startKey)} criado!`
+            : `${createdCount} meses criados a partir de ${formatMonthLabel(startKey)}!`,
+          'success'
+        );
+      } else {
+        showToast(`Mês ${formatMonthLabel(startKey)} selecionado.`, 'info');
+      }
+    }
+
+    function deleteMonth(monthKey) {
+      const keys = getSortedMonthKeys();
+      if (keys.length <= 1) {
+        showToast('É necessário manter ao menos um mês.', 'error');
+        return;
+      }
+      const label = formatMonthLabel(monthKey);
+      delete appState.months[monthKey];
+      if (appState.activeMonth === monthKey) {
+        const rem = getSortedMonthKeys();
+        appState.activeMonth = rem[rem.length - 1];
+      }
+      saveAppState(true);
+      resetRecForm();
+      resetPayForm();
+      resetTransferForm();
+      resetVaForm();
+      renderAll();
+      showToast(`Mês ${label} excluído.`, 'info');
+    }
+    window.deleteMonth = deleteMonth;
+
+    // =========================================================================
+    // GERENCIAMENTO DE PESSOAS, BANCOS E CARTÕES DE CRÉDITO
+    // =========================================================================
+    function handleChangeAccountType(type) {
+      appState.accountType = type === 'single' ? 'single' : 'couple';
+      appState.dashboardScope = 'all';
+      if (appState.accountType === 'couple') {
+        if ((appState.people || []).length < 2) {
+          const first = appState.people?.[0] || { id: 'p-1', name: 'Pessoa 1' };
+          appState.people = [first, { id: `p-${Date.now()}`, name: 'Pessoa 2' }];
+        }
+        if (!appState.spaceCode.startsWith('CASAL-')) {
+          appState.spaceCode = 'CASAL-1234';
+        }
+      } else {
+        if ((appState.people || []).length === 0) {
+          appState.people = getDefaultPeople('single');
+        }
+        if (!appState.spaceCode.startsWith('SOLO-')) {
+          appState.spaceCode = 'SOLO-0001';
+        }
+      }
+      saveAppState(true);
+      connectFirestoreForCurrentSpace();
+      renderAll();
+      showToast(appState.accountType === 'couple' ? 'Modo Casal ativado.' : 'Modo Solteiro ativado.', 'success');
+    }
+
+    function handleAddPerson(event) {
+      event.preventDefault();
+      const input = document.getElementById('newPersonNameInput');
+      const name = (input?.value || '').trim();
+      if (!name) return;
+
+      appState.people = [
+        ...(appState.people || []),
+        { id: `p-${Date.now()}-${Math.floor(Math.random() * 1000)}`, name }
+      ];
+      if (appState.people.length >= 2 && appState.accountType === 'single') {
+        appState.accountType = 'couple';
+      }
+      input.value = '';
+      saveAppState(true);
+      renderAll();
+      showToast(`${name} adicionado(a).`, 'success');
+    }
+
+    function handleRenamePerson(personId, newName) {
+      const clean = String(newName || '').trim();
+      if (!clean) {
+        showToast('O nome não pode ficar vazio.', 'error');
+        renderSpaceSection();
+        return;
+      }
+      const target = (appState.people || []).find((p) => p.id === personId);
+      if (target && target.name !== clean) {
+        target.name = clean;
+        saveAppState(true);
+        renderAll();
+        showToast(`Nome atualizado para ${clean}.`, 'success');
+      }
+    }
+
+    function handleRemovePerson(personId) {
+      const list = appState.people || [];
+      if (list.length <= 1) {
+        showToast('Mantenha ao menos uma pessoa.', 'error');
+        return;
+      }
+      const remaining = list.filter((p) => p.id !== personId);
+      const fallbackId = remaining[0].id;
+      Object.keys(appState.months || {}).forEach((k) => {
+        const m = appState.months[k];
+        (m.receivables || []).forEach((r) => { if (r.owner === personId) r.owner = fallbackId; });
+        (m.payables || []).forEach((p) => { if (p.owner === personId) p.owner = fallbackId; });
+        (m.valeAlimentacao || []).forEach((v) => { if (v.owner === personId) v.owner = fallbackId; });
+      });
+      appState.people = remaining;
+      if (appState.dashboardScope === personId) appState.dashboardScope = 'all';
+      saveAppState(true);
+      renderAll();
+      showToast('Pessoa removida.', 'info');
+    }
+
+    function handleAddBank(event) {
+      event.preventDefault();
+      const input = document.getElementById('newBankNameInput');
+      const name = (input?.value || '').trim();
+      if (!name) return;
+
+      appState.banks = [
+        ...(appState.banks || []),
+        { id: `bank-${Date.now()}-${Math.floor(Math.random() * 1000)}`, name }
+      ];
+      input.value = '';
+      saveAppState(true);
+      renderAll();
+      showToast(`Banco "${name}" adicionado.`, 'success');
+    }
+
+    function handleRenameBank(bankId, newName) {
+      const clean = String(newName || '').trim();
+      if (!clean) {
+        showToast('O nome do banco não pode ficar vazio.', 'error');
+        renderSpaceSection();
+        return;
+      }
+      const target = (appState.banks || []).find((b) => b.id === bankId);
+      if (target && target.name !== clean) {
+        target.name = clean;
+        saveAppState(true);
+        renderAll();
+        showToast(`Banco atualizado para "${clean}".`, 'success');
+      }
+    }
+
+    function handleRemoveBank(bankId) {
+      const list = appState.banks || [];
+      if (list.length <= 1) {
+        showToast('Mantenha ao menos um banco.', 'error');
+        return;
+      }
+      appState.banks = list.filter((b) => b.id !== bankId);
+      Object.keys(appState.months || {}).forEach((k) => {
+        const m = appState.months[k];
+        (m.receivables || []).forEach((r) => { if (r.bankId === bankId) r.bankId = ''; });
+        (m.payables || []).forEach((p) => { if (p.bankId === bankId) p.bankId = ''; });
+        (m.transfers || []).forEach((t) => {
+          if (t.fromBankId === bankId) t.fromBankId = '';
+          if (t.toBankId === bankId) t.toBankId = '';
+        });
+      });
+      saveAppState(true);
+      renderAll();
+      showToast('Banco removido.', 'info');
+    }
+
+    function handleAddCreditCard(event) {
+      event.preventDefault();
+      const input = document.getElementById('newCardNameInput');
+      const name = (input?.value || '').trim();
+      if (!name) return;
+
+      appState.creditCards = [
+        ...(appState.creditCards || []),
+        { id: `card-${Date.now()}-${Math.floor(Math.random() * 1000)}`, name }
+      ];
+      input.value = '';
+      saveAppState(true);
+      renderAll();
+      showToast(`Cartão "${name}" adicionado.`, 'success');
+    }
+
+    function handleRenameCreditCard(cardId, newName) {
+      const clean = String(newName || '').trim();
+      if (!clean) {
+        showToast('O nome do cartão não pode ficar vazio.', 'error');
+        renderSpaceSection();
+        return;
+      }
+      const target = (appState.creditCards || []).find((c) => c.id === cardId);
+      if (target && target.name !== clean) {
+        target.name = clean;
+        saveAppState(true);
+        renderAll();
+        showToast(`Cartão atualizado para "${clean}".`, 'success');
+      }
+    }
+
+    function handleRemoveCreditCard(cardId) {
+      const list = appState.creditCards || [];
+      if (list.length <= 1) {
+        showToast('Mantenha ao menos um cartão.', 'error');
+        return;
+      }
+      appState.creditCards = list.filter((c) => c.id !== cardId);
+      Object.keys(appState.months || {}).forEach((k) => {
+        (appState.months[k].payables || []).forEach((p) => {
+          if (p.creditCardId === cardId) p.creditCardId = '';
+        });
+      });
+      saveAppState(true);
+      renderAll();
+      showToast('Cartão removido.', 'info');
+    }
+
+    function togglePayCardField() {
+      const categoryEl = document.getElementById('payCategory');
+      const cardField = document.getElementById('payCardField');
+      if (!categoryEl || !cardField) return;
+      cardField.classList.toggle('opacity-75', categoryEl.value !== 'Cartão de Crédito');
+    }
+
+    function copySpaceCode() {
+      const code = appState.spaceCode;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code).catch(() => {});
+      }
+      showToast(`Código ${code} copiado!`, 'info');
+    }
+
+    function handleJoinSpaceByCode() {
+      const input = document.getElementById('joinSpaceCodeInput');
+      const code = (input?.value || '').trim().toUpperCase();
+      if (!code || code.length < 4) {
+        showToast('Digite um código de espaço válido.', 'error');
+        return;
+      }
+      appState.spaceCode = code;
+      appState.accountType = code.startsWith('SOLO-') ? 'single' : 'couple';
+      appState.dashboardScope = 'all';
+      saveAppState(false);
+      connectFirestoreForCurrentSpace();
+      renderAll();
+      if (input) input.value = '';
+      showToast(`Entrou no espaço ${code}.`, 'success');
+    }
+
+    // =========================================================================
+    // CÁLCULOS FINANCEIROS
+    // =========================================================================
+    function getRecRemaining(r) {
+      const exp = Math.max(0, Number(r.expectedAmount) || 0);
+      const rec = Math.max(0, Number(r.receivedAmount) || 0);
+      if (r.status === 'Recebido') return 0;
+      return Math.max(0, exp - rec);
+    }
+
+    function getPayRemaining(p) {
+      const tot = Math.max(0, Number(p.totalAmount) || 0);
+      const paid = Math.max(0, Number(p.paidAmount) || 0);
+      if (p.status === 'Pago') return 0;
+      return Math.max(0, tot - paid);
+    }
+
+    function computeMetrics(monthKey, scope = 'all') {
+      const normalizedScope = normalizeScopeValue(scope);
+      const monthObj = appState.months[monthKey] || createEmptyMonthObj(monthKey);
+      const filterByScope = (item) => {
+        if (appState.accountType === 'single' || normalizedScope === 'all') return true;
+        return normalizeOwnerId(item.owner) === normalizedScope;
+      };
+
+      const recs = (monthObj.receivables || []).filter(filterByScope);
+      const pays = (monthObj.payables || []).filter(filterByScope);
+      const vas = (monthObj.valeAlimentacao || []).filter(filterByScope);
+
+      const expectedReceivable = recs.reduce((s, r) => s + (Number(r.expectedAmount) || 0), 0);
+      const received = recs.reduce((s, r) => s + (Number(r.receivedAmount) || 0), 0);
+      const pendingReceivable = recs.reduce((s, r) => s + getRecRemaining(r), 0);
+
+      const totalPayable = pays.reduce((s, p) => s + (Number(p.totalAmount) || 0), 0);
+      const paid = pays.reduce((s, p) => s + (Number(p.paidAmount) || 0), 0);
+      const remainingPayable = pays.reduce((s, p) => s + getPayRemaining(p), 0);
+
+      const forecastRemaining = expectedReceivable - totalPayable;
+      const cashRemaining = received - paid;
+
+      // Vale Alimentação permanece separado da sobra em dinheiro/conta
+      const vaCredit = vas.filter((v) => v.type === 'Crédito Recebido').reduce((s, v) => s + (Number(v.amount) || 0), 0);
+      const vaSpent = vas.filter((v) => v.type === 'Gasto no VA').reduce((s, v) => s + (Number(v.amount) || 0), 0);
+      const vaBalance = vaCredit - vaSpent;
+
+      const byCategory = CATEGORIES.map((cat) => {
+        const items = pays.filter((p) => p.category === cat.name);
+        const total = items.reduce((s, i) => s + (Number(i.totalAmount) || 0), 0);
+        const catPaid = items.reduce((s, i) => s + (Number(i.paidAmount) || 0), 0);
+        const pct = expectedReceivable > 0 ? (total / expectedReceivable) * 100 : 0;
+        return { name: cat.name, color: cat.color, total, paid: catPaid, pct };
+      });
+
+      return {
+        monthKey,
+        label: formatMonthLabel(monthKey),
+        expectedReceivable,
+        received,
+        pendingReceivable,
+        totalPayable,
+        paid,
+        remainingPayable,
+        forecastRemaining,
+        cashRemaining,
+        vaCredit,
+        vaSpent,
+        vaBalance,
+        byCategory
+      };
+    }
+
+    function formatBRL(val) {
+      const n = Number.isFinite(Number(val)) ? Number(val) : 0;
+      return n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    }
+
+    function formatSignedBRL(val) {
+      const n = Number.isFinite(Number(val)) ? Number(val) : 0;
+      return n > 0 ? `+${formatBRL(n)}` : formatBRL(n);
+    }
+
+    function formatDateBR(iso) {
+      if (!iso || typeof iso !== 'string') return '—';
+      const p = iso.split('-');
+      return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : iso;
+    }
+
+    function escapeHTML(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function showToast(msg, type = 'info') {
+      const box = document.getElementById('toastContainer');
+      if (!box) return;
+      const cls = type === 'success'
+        ? 'bg-sage-600 text-white border-sage-700'
+        : type === 'error'
+          ? 'bg-red-700 text-white border-red-600'
+          : 'bg-slatebrand-800 text-white border-slatebrand-700';
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-2xl border shadow-card text-xs font-medium transition-all ${cls}`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 200);
+      }, 2500);
+    }
+
+    // =========================================================================
+    // RENDERIZAÇÃO GERAL
+    // =========================================================================
+    function renderAll() {
+      if (!appState.authenticated) {
+        showAuthScreen();
+        return;
+      }
+
+      const monthObj = getCurrentMonth();
+      const scope = appState.accountType === 'single' ? 'all' : appState.dashboardScope;
+      const m = computeMetrics(monthObj.key, scope);
+      const prevKey = getPreviousMonthKey(monthObj.key);
+      const prevM = prevKey ? computeMetrics(prevKey, scope) : null;
+
+      renderHeaderAndSubTabs(monthObj);
+      renderCoupleSplitSection(monthObj);
+      renderKPIs(m, prevM);
+      renderVaSummaryCard(m);
+      renderComparisonChart(scope);
+      updateSim(m);
+      renderCategoryCards(m);
+      renderMonthlyTable(scope);
+      renderEntriesSection(monthObj);
+      renderVaSection(monthObj);
+      renderSpaceSection(monthObj);
+    }
+
+    function renderHeaderAndSubTabs(monthObj) {
+      const isCouple = appState.accountType === 'couple';
+      const titleEl = document.getElementById('headerSpaceTitle');
+      const modeBadge = document.getElementById('headerModeBadge');
+      const subEl = document.getElementById('headerUserSubtitle');
+
+      if (titleEl) {
+        titleEl.textContent = isCouple ? 'Casal' : (appState.user.name || 'Meu Painel');
+      }
+      if (modeBadge) {
+        modeBadge.textContent = isCouple ? 'Casal' : 'Solteiro';
+        modeBadge.className = isCouple
+          ? 'text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-sage-100 text-sage-700'
+          : 'text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-slatebrand-100 text-slatebrand-700';
+      }
+      if (subEl) {
+        subEl.textContent = `${appState.user.name} · Espaço ${appState.spaceCode}`;
+      }
+
+      const monthSel = document.getElementById('activeMonthSelect');
+      const keys = getSortedMonthKeys();
+      if (monthSel) {
+        monthSel.innerHTML = keys
+          .map((k) => `<option value="${k}" ${k === monthObj.key ? 'selected' : ''}>${formatMonthLabel(k)}</option>`)
+          .join('');
+      }
+
+      document.querySelectorAll('.active-month-lbl').forEach((el) => {
+        el.textContent = formatMonthLabel(monthObj.key);
+      });
+
+      const peopleList = appState.people || [];
+      const ownerOptionsHtml = peopleList
+        .map((p) => `<option value="${escapeHTML(p.id)}">${escapeHTML(p.name)}</option>`)
+        .join('');
+
+      const bankOptionsHtml = [
+        `<option value="">Nenhum / Não informado</option>`,
+        ...(appState.banks || []).map((b) => `<option value="${escapeHTML(b.id)}">${escapeHTML(b.name)}</option>`)
+      ].join('');
+
+      const transferBankOptionsHtml = (appState.banks || [])
+        .map((b) => `<option value="${escapeHTML(b.id)}">${escapeHTML(b.name)}</option>`)
+        .join('');
+
+      const cardOptionsHtml = [
+        `<option value="">Nenhum / Não informado</option>`,
+        ...(appState.creditCards || []).map((c) => `<option value="${escapeHTML(c.id)}">${escapeHTML(c.name)}</option>`)
+      ].join('');
+
+      ['recOwner', 'payOwner', 'vaOwner'].forEach((id) => {
+        const sel = document.getElementById(id);
+        if (sel) {
+          const prev = sel.value;
+          sel.innerHTML = ownerOptionsHtml;
+          if (peopleList.some((p) => p.id === prev)) sel.value = prev;
+        }
+      });
+
+      ['recBank', 'payBank'].forEach((id) => {
+        const sel = document.getElementById(id);
+        if (sel) {
+          const prev = sel.value;
+          sel.innerHTML = bankOptionsHtml;
+          if (Array.from(sel.options).some((opt) => opt.value === prev)) sel.value = prev;
+        }
+      });
+
+      ['trfFromBank', 'trfToBank'].forEach((id, idx) => {
+        const sel = document.getElementById(id);
+        if (sel) {
+          const prev = sel.value;
+          sel.innerHTML = transferBankOptionsHtml;
+          if ((appState.banks || []).some((b) => b.id === prev)) {
+            sel.value = prev;
+          } else if (idx === 1 && (appState.banks || []).length > 1) {
+            sel.value = appState.banks[1].id;
+          } else if ((appState.banks || []).length > 0) {
+            sel.value = appState.banks[0].id;
+          }
+        }
+      });
+
+      const payCardSel = document.getElementById('payCard');
+      if (payCardSel) {
+        const prevCard = payCardSel.value;
+        payCardSel.innerHTML = cardOptionsHtml;
+        if (Array.from(payCardSel.options).some((opt) => opt.value === prevCard)) payCardSel.value = prevCard;
+      }
+      togglePayCardField();
+
+      const subTabs = document.getElementById('topSubTabs');
+      if (subTabs) {
+        if (isCouple) {
+          const items = [
+            { id: 'all', label: 'Tudo Junto' },
+            ...peopleList.map((p) => ({ id: p.id, label: p.name }))
+          ];
+          subTabs.innerHTML = items.map((it) => {
+            const active = appState.mainNav === 'dashboard' && appState.dashboardScope === it.id;
+            return `
+              <button
+                type="button"
+                onclick="switchMainNav('dashboard'); setDashboardScope('${it.id}');"
+                class="px-3.5 py-1.5 rounded-full text-xs font-semibold transition whitespace-nowrap cursor-pointer ${
+                  active
+                    ? 'bg-slatebrand-800 text-white shadow-soft'
+                    : 'bg-slatebrand-100 text-slatebrand-600 hover:bg-slatebrand-200'
+                }"
+              >
+                ${escapeHTML(it.label)}
+              </button>
+            `;
+          }).join('');
+        } else {
+          subTabs.innerHTML = `
+            <span class="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-sage-50 text-sage-700 border border-sage-200">
+              ${escapeHTML(peopleList[0]?.name || 'Individual')} · ${formatMonthLabel(monthObj.key)}
+            </span>
+          `;
+        }
+      }
+
+      document.querySelectorAll('.owner-col').forEach((el) => el.classList.toggle('hidden', !isCouple));
+      ['recOwnerField', 'payOwnerField', 'vaOwnerField'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle('hidden', !isCouple);
+      });
+    }
+
+    function renderCoupleSplitSection(monthObj) {
+      const banner = document.getElementById('coupleSplitBanner');
+      const grid = document.getElementById('coupleSplitCards');
+      if (!banner || !grid) return;
+
+      if (appState.accountType !== 'couple') {
+        banner.classList.add('hidden');
+        return;
+      }
+      banner.classList.remove('hidden');
+
+      const splitLbl = document.getElementById('splitMonthLabel');
+      if (splitLbl) splitLbl.textContent = formatMonthLabel(monthObj.key);
+
+      const peopleList = appState.people || [];
+      const all = computeMetrics(monthObj.key, 'all');
+
+      const personCardsHtml = peopleList.map((person, idx) => {
+        const pm = computeMetrics(monthObj.key, person.id);
+        const isSelected = appState.dashboardScope === person.id;
+        const accentSage = idx % 2 === 1;
+        const cardClass = isSelected
+          ? (accentSage ? 'border-sage-600 bg-sage-50 ring-1 ring-sage-600' : 'border-slatebrand-800 bg-slatebrand-50 ring-1 ring-slatebrand-800')
+          : (accentSage ? 'border-sage-200 bg-sage-50/40 hover:bg-sage-50/80' : 'border-slatebrand-200 bg-slatebrand-50/50 hover:bg-slatebrand-50');
+        const pillClass = accentSage ? 'bg-sage-100 text-sage-700' : 'bg-slatebrand-200/80 text-slatebrand-800';
+
+        return `
+          <div onclick="setDashboardScope('${person.id}')" class="p-3.5 rounded-2xl border cursor-pointer transition ${cardClass}">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold ${accentSage ? 'text-sage-700' : 'text-slatebrand-800'} truncate">${escapeHTML(person.name)}</span>
+              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${pillClass}">Individual</span>
+            </div>
+            <p class="text-lg font-bold text-slatebrand-800 mt-1">Gastos: ${formatBRL(pm.totalPayable)}</p>
+            <p class="text-[11px] text-slatebrand-500 mt-0.5">Entradas: ${formatBRL(pm.expectedReceivable)} · Sobra: <strong class="${pm.forecastRemaining >= 0 ? 'text-sage-700' : 'text-red-600'}">${formatBRL(pm.forecastRemaining)}</strong></p>
+          </div>
+        `;
+      }).join('');
+
+      grid.className = `grid grid-cols-1 sm:grid-cols-${Math.min(4, peopleList.length + 1)} gap-3 tabular-nums`;
+      grid.innerHTML = `
+        ${personCardsHtml}
+        <div onclick="setDashboardScope('all')" class="p-3.5 rounded-2xl border cursor-pointer transition ${appState.dashboardScope === 'all' ? 'border-slatebrand-800 bg-white ring-1 ring-slatebrand-800' : 'border-slatebrand-200 bg-white hover:bg-slatebrand-50'}">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slatebrand-800">Tudo Junto</span>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slatebrand-800 text-white">Total</span>
+          </div>
+          <p class="text-lg font-bold text-slatebrand-800 mt-1">Gastos: ${formatBRL(all.totalPayable)}</p>
+          <p class="text-[11px] text-slatebrand-500 mt-0.5">Entradas: ${formatBRL(all.expectedReceivable)} · Sobra: <strong class="${all.forecastRemaining >= 0 ? 'text-sage-700' : 'text-red-600'}">${formatBRL(all.forecastRemaining)}</strong></p>
+        </div>
+      `;
+    }
+
+    function fmtDelta(cur, prev, prevLbl, invertGood = false) {
+      if (!prev) return 'Primeiro mês da série';
+      const diff = cur - prev;
+      if (Math.abs(diff) < 0.005) return `Igual a ${prevLbl}`;
+      const up = diff > 0;
+      const good = invertGood ? !up : up;
+      return `<span class="${good ? 'text-sage-700 font-semibold' : 'text-red-600 font-semibold'}">${formatSignedBRL(diff)}</span> vs. ${prevLbl}`;
+    }
+
+    function renderKPIs(m, prevM) {
+      document.getElementById('kpiIncomeTotal').textContent = formatBRL(m.expectedReceivable);
+      document.getElementById('kpiIncomeSub').textContent = `Recebido: ${formatBRL(m.received)} · Falta: ${formatBRL(m.pendingReceivable)}`;
+      document.getElementById('kpiIncomeDelta').innerHTML = fmtDelta(m.expectedReceivable, prevM?.expectedReceivable, prevM?.label, false);
+
+      document.getElementById('kpiExpenseTotal').textContent = formatBRL(m.totalPayable);
+      document.getElementById('kpiExpenseSub').textContent = `Pago: ${formatBRL(m.paid)} · Falta: ${formatBRL(m.remainingPayable)}`;
+      document.getElementById('kpiExpenseDelta').innerHTML = fmtDelta(m.totalPayable, prevM?.totalPayable, prevM?.label, true);
+
+      const fVal = document.getElementById('kpiForecastValue');
+      const fPill = document.getElementById('kpiForecastPill');
+      fVal.textContent = formatBRL(m.forecastRemaining);
+      if (m.forecastRemaining >= 0) {
+        fVal.className = 'text-xl sm:text-2xl font-bold text-sage-700 mt-1';
+        fPill.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-sage-100 text-sage-700';
+        fPill.textContent = 'Positiva';
+      } else {
+        fVal.className = 'text-xl sm:text-2xl font-bold text-red-600 mt-1';
+        fPill.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-100 text-red-700';
+        fPill.textContent = 'Déficit';
+      }
+      document.getElementById('kpiForecastDelta').innerHTML = fmtDelta(m.forecastRemaining, prevM?.forecastRemaining, prevM?.label, false);
+
+      const cVal = document.getElementById('kpiCashValue');
+      cVal.textContent = formatBRL(m.cashRemaining);
+      cVal.className = m.cashRemaining >= 0 ? 'text-xl sm:text-2xl font-bold text-slatebrand-800 mt-1' : 'text-xl sm:text-2xl font-bold text-red-600 mt-1';
+      document.getElementById('kpiCashSub').textContent = `Recebido (${formatBRL(m.received)}) - Pago (${formatBRL(m.paid)})`;
+      document.getElementById('kpiCashDelta').innerHTML = fmtDelta(m.cashRemaining, prevM?.cashRemaining, prevM?.label, false);
+    }
+
+    function renderVaSummaryCard(m) {
+      document.getElementById('vaSummaryCredit').textContent = formatBRL(m.vaCredit);
+      document.getElementById('vaSummarySpent').textContent = formatBRL(m.vaSpent);
+      const balEl = document.getElementById('vaSummaryBalance');
+      balEl.textContent = formatBRL(m.vaBalance);
+      balEl.className = m.vaBalance >= 0 ? 'text-lg font-bold text-sage-700' : 'text-lg font-bold text-red-600';
+    }
+
+    // =========================================================================
+    // GRÁFICO COMPARATIVO MENSAL (CANVAS)
+    // =========================================================================
+    function setChartMode(mode) {
+      appState.chartMode = mode === 'actual' ? 'actual' : 'planned';
+      saveAppState(false);
+      const pBtn = document.getElementById('modeBtnPlanned');
+      const aBtn = document.getElementById('modeBtnActual');
+      if (pBtn && aBtn) {
+        if (appState.chartMode === 'planned') {
+          pBtn.className = 'px-3 py-1 text-xs font-semibold rounded-lg transition cursor-pointer bg-white text-slatebrand-800 shadow-soft';
+          aBtn.className = 'px-3 py-1 text-xs font-semibold rounded-lg transition cursor-pointer text-slatebrand-600';
+        } else {
+          aBtn.className = 'px-3 py-1 text-xs font-semibold rounded-lg transition cursor-pointer bg-white text-slatebrand-800 shadow-soft';
+          pBtn.className = 'px-3 py-1 text-xs font-semibold rounded-lg transition cursor-pointer text-slatebrand-600';
+        }
+      }
+      renderComparisonChart(appState.dashboardScope);
+    }
+
+    function renderComparisonChart(scope = 'all') {
+      const canvas = document.getElementById('comparisonCanvas');
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      const width = Math.max(260, rect.width || canvas.parentElement.clientWidth || 360);
+      const height = Math.max(180, rect.height || canvas.parentElement.clientHeight || 220);
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, width, height);
+
+      const keys = getSortedMonthKeys();
+      const isActual = appState.chartMode === 'actual';
+      const rows = keys.map((k, idx) => {
+        const cur = computeMetrics(k, scope);
+        const prev = idx > 0 ? computeMetrics(keys[idx - 1], scope) : null;
+        const inc = isActual ? cur.received : cur.expectedReceivable;
+        const exp = isActual ? cur.paid : cur.totalPayable;
+        const sav = isActual ? cur.cashRemaining : cur.forecastRemaining;
+        const prevSav = prev ? (isActual ? prev.cashRemaining : prev.forecastRemaining) : null;
+        return {
+          key: k,
+          label: cur.label,
+          prevLabel: prev?.label || null,
+          inc,
+          exp,
+          sav,
+          savDiff: prevSav !== null ? sav - prevSav : null,
+          active: k === appState.activeMonth
+        };
+      });
+
+      chartHitZones = [];
+      const padL = 48, padR = 12, padT = 22, padB = 30;
+      const plotW = Math.max(100, width - padL - padR);
+      const plotH = Math.max(100, height - padT - padB);
+      const maxVal = Math.max(1000, ...rows.flatMap((r) => [Math.abs(r.inc), Math.abs(r.exp), Math.abs(r.sav)]));
+      const baseY = padT + plotH;
+
+      for (let i = 0; i <= 3; i++) {
+        const y = baseY - (plotH * i) / 3;
+        ctx.strokeStyle = i === 0 ? '#cbd5e1' : '#e2e8f0';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(padL, y);
+        ctx.lineTo(width - padR, y);
+        ctx.stroke();
+
+        ctx.fillStyle = '#64748b';
+        ctx.font = '500 10px Inter, sans-serif';
+        ctx.textAlign = 'right';
+        const v = (maxVal * i) / 3;
+        ctx.fillText(v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`, padL - 6, y + 3);
+      }
+
+      const gw = plotW / Math.max(1, rows.length);
+      const bw = Math.min(28, Math.max(10, (gw * 0.62) / 3));
+      const gap = 3;
+
+      rows.forEach((r, i) => {
+        const gx = padL + gw * i;
+        const clusterW = bw * 3 + gap * 2;
+        const startX = gx + (gw - clusterW) / 2;
+
+        if (r.active) {
+          ctx.fillStyle = '#f2f9f6';
+          ctx.fillRect(gx + 3, padT - 4, gw - 6, plotH + 26);
+        }
+
+        const bars = [
+          { v: r.inc, c: '#2C3E50' },
+          { v: r.exp, c: '#7A8B99' },
+          { v: r.sav, c: r.sav >= 0 ? '#3B6E5C' : '#dc2626' }
+        ];
+
+        bars.forEach((b, bi) => {
+          const bh = Math.max(2, (Math.min(1, Math.abs(b.v) / maxVal)) * (plotH - 8));
+          const bx = startX + bi * (bw + gap);
+          const by = baseY - bh;
+          ctx.fillStyle = b.c;
+          ctx.fillRect(bx, by, bw, bh);
+        });
+
+        ctx.fillStyle = r.active ? '#2b5244' : '#2C3E50';
+        ctx.font = r.active ? '700 11px Inter, sans-serif' : '600 10.5px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(r.label, gx + gw / 2, height - 10);
+
+        chartHitZones.push({ x: gx, y: padT - 4, w: gw, h: plotH + 26, data: r });
+      });
+
+      bindChartTooltip(canvas);
+    }
+
+    function bindChartTooltip(canvas) {
+      const tip = document.getElementById('chartTooltip');
+      if (!canvas || !tip || canvas.dataset.bound === '1') return;
+      canvas.dataset.bound = '1';
+
+      const showAt = (cx, cy) => {
+        const rect = canvas.getBoundingClientRect();
+        const x = cx - rect.left;
+        const y = cy - rect.top;
+        const hit = chartHitZones.find((z) => x >= z.x && x <= z.x + z.w && y >= z.y && y <= z.y + z.h);
+        if (!hit) {
+          tip.classList.add('hidden');
+          return;
+        }
+        const d = hit.data;
+        const diffHtml = d.savDiff !== null
+          ? `<p class="mt-1 pt-1 border-t border-slatebrand-700 text-[11px] ${d.savDiff >= 0 ? 'text-sage-200' : 'text-red-300'}">vs. ${d.prevLabel}: <strong>${formatSignedBRL(d.savDiff)}</strong></p>`
+          : '';
+        tip.innerHTML = `
+          <p class="font-bold mb-1">${d.label}</p>
+          <p>Entradas: <strong>${formatBRL(d.inc)}</strong></p>
+          <p>Contas: <strong>${formatBRL(d.exp)}</strong></p>
+          <p>Sobra: <strong>${formatBRL(d.sav)}</strong></p>
+          ${diffHtml}
+        `;
+        tip.classList.remove('hidden');
+        tip.style.left = `${Math.min(Math.max(6, rect.width - tip.offsetWidth - 8), Math.max(6, x + 10))}px`;
+        tip.style.top = `${Math.max(6, Math.min(rect.height - tip.offsetHeight - 6, y - 12))}px`;
+      };
+
+      canvas.addEventListener('mousemove', (e) => showAt(e.clientX, e.clientY));
+      canvas.addEventListener('mouseleave', () => tip.classList.add('hidden'));
+      canvas.addEventListener('touchstart', (e) => {
+        if (e.touches?.[0]) showAt(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: true });
+    }
+
+    // =========================================================================
+    // SIMULADOR, CATEGORIAS E TABELA COMPARATIVA
+    // =========================================================================
+    function updateSim(metricsObj = null) {
+      const m = metricsObj || computeMetrics(appState.activeMonth, appState.dashboardScope);
+      const incS = document.getElementById('simIncSlider');
+      const expS = document.getElementById('simExpSlider');
+      if (!incS || !expS) return;
+
+      const dInc = Number(incS.value) || 0;
+      const dExp = Number(expS.value) || 0;
+      const simInc = Math.max(0, m.expectedReceivable + dInc);
+      const simExp = Math.max(0, m.totalPayable + dExp);
+      const simSav = simInc - simExp;
+      const rate = simInc > 0 ? ((simSav / simInc) * 100).toFixed(1).replace('.', ',') : '0,0';
+
+      document.getElementById('simIncVal').textContent = formatSignedBRL(dInc);
+      document.getElementById('simExpVal').textContent = formatSignedBRL(dExp);
+      const resEl = document.getElementById('simResultVal');
+      resEl.textContent = formatBRL(simSav);
+      resEl.className = simSav >= 0 ? 'text-xl font-bold text-sage-700 mt-0.5' : 'text-xl font-bold text-red-600 mt-0.5';
+      document.getElementById('simRateLabel').textContent = `${rate}%`;
+      document.getElementById('simDetailVal').textContent = `Entradas: ${formatBRL(simInc)} · Contas: ${formatBRL(simExp)}`;
+    }
+
+    function resetSim() {
+      document.getElementById('simIncSlider').value = 0;
+      document.getElementById('simExpSlider').value = 0;
+      updateSim();
+    }
+
+    function renderCategoryCards(m) {
+      const grid = document.getElementById('categoryCardsGrid');
+      if (!grid) return;
+      const maxC = Math.max(1, ...m.byCategory.map((c) => c.total));
+
+      grid.innerHTML = m.byCategory.map((c) => {
+        const w = Math.min(100, (c.total / maxC) * 100);
+        return `
+          <div class="p-3 rounded-xl bg-slatebrand-50 border border-slatebrand-200">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-semibold text-slatebrand-800 truncate">${escapeHTML(c.name)}</span>
+              <span class="text-[11px] font-semibold text-slatebrand-500">${c.pct.toFixed(1).replace('.', ',')}%</span>
+            </div>
+            <p class="text-base font-bold text-slatebrand-800 mt-1">${formatBRL(c.total)}</p>
+            <div class="w-full h-1.5 rounded-full bg-slatebrand-200 mt-2 overflow-hidden">
+              <div class="h-full rounded-full" style="width:${w}%; background:${c.color}"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderMonthlyTable(scope = 'all') {
+      const box = document.getElementById('monthlyComparisonTable');
+      if (!box) return;
+      const keys = getSortedMonthKeys();
+      const rows = keys.map((k, idx) => {
+        const cur = computeMetrics(k, scope);
+        const prev = idx > 0 ? computeMetrics(keys[idx - 1], scope) : null;
+        return { cur, prev, diff: prev ? cur.forecastRemaining - prev.forecastRemaining : null };
+      });
+
+      box.innerHTML = `
+        <table class="w-full text-left border-collapse min-w-[620px] tabular-nums">
+          <thead>
+            <tr class="border-b border-slatebrand-200 text-[11px] font-semibold uppercase tracking-wider text-slatebrand-500 bg-slatebrand-50">
+              <th class="py-2.5 px-3">Mês</th>
+              <th class="py-2.5 px-3 text-right">Entradas</th>
+              <th class="py-2.5 px-3 text-right">Contas</th>
+              <th class="py-2.5 px-3 text-right">Sobra Prev.</th>
+              <th class="py-2.5 px-3 text-right">Sobra Caixa</th>
+              <th class="py-2.5 px-3 text-right">vs. Anterior</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slatebrand-100 text-xs sm:text-sm">
+            ${rows.map(({ cur, prev, diff }) => {
+              const active = cur.monthKey === appState.activeMonth;
+              return `
+                <tr onclick="handleSelectMonth('${cur.monthKey}')" class="cursor-pointer ${active ? 'bg-sage-50/90 font-semibold' : 'hover:bg-slatebrand-50'}">
+                  <td class="py-2.5 px-3 text-slatebrand-800">${cur.label} ${active ? '<span class="ml-1 text-[10px] px-1.5 py-0.5 rounded bg-sage-600 text-white">Ativo</span>' : ''}</td>
+                  <td class="py-2.5 px-3 text-right">${formatBRL(cur.expectedReceivable)}</td>
+                  <td class="py-2.5 px-3 text-right">${formatBRL(cur.totalPayable)}</td>
+                  <td class="py-2.5 px-3 text-right ${cur.forecastRemaining >= 0 ? 'text-sage-700 font-bold' : 'text-red-600 font-bold'}">${formatBRL(cur.forecastRemaining)}</td>
+                  <td class="py-2.5 px-3 text-right">${formatBRL(cur.cashRemaining)}</td>
+                  <td class="py-2.5 px-3 text-right">${prev ? `<span class="${diff >= 0 ? 'text-sage-700' : 'text-red-600'} font-semibold">${formatSignedBRL(diff)}</span>` : '—'}</td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
+      `;
+    }
+
+    // =========================================================================
+    // CRUD: RECEBÍVEIS, CONTAS A PAGAR, TRANSFERÊNCIAS E VALE ALIMENTAÇÃO
+    // =========================================================================
+    function statusPill(st) {
+      if (st === 'Recebido' || st === 'Pago') return 'bg-sage-100 text-sage-700';
+      if (st === 'Parcial') return 'bg-amber-50 text-amber-800';
+      return 'bg-slatebrand-100 text-slatebrand-700';
+    }
+
+    function onRecStatusChange(keepReceived = false) {
+      const st = document.getElementById('recStatus').value;
+      const exp = Number(document.getElementById('recExpected').value) || 0;
+      const recInput = document.getElementById('recReceived');
+      if (!keepReceived) {
+        if (st === 'Recebido') recInput.value = exp.toFixed(2);
+        else if (st === 'A Receber') recInput.value = '0.00';
+      } else if (st === 'Recebido') {
+        recInput.value = exp.toFixed(2);
+      }
+      updateRecPreview();
+    }
+
+    function updateRecPreview() {
+      const st = document.getElementById('recStatus').value;
+      const exp = Number(document.getElementById('recExpected').value) || 0;
+      const rec = Number(document.getElementById('recReceived').value) || 0;
+      document.getElementById('recCalcPreview').textContent = formatBRL(st === 'Recebido' ? 0 : Math.max(0, exp - rec));
+    }
+
+    function resetRecForm() {
+      const peopleList = appState.people || [];
+      const defaultOwner = appState.dashboardScope !== 'all' && peopleList.some((p) => p.id === appState.dashboardScope)
+        ? appState.dashboardScope
+        : (peopleList[0]?.id || 'p-1');
+      document.getElementById('recId').value = '';
+      document.getElementById('recDate').value = `${appState.activeMonth}-05`;
+      document.getElementById('recDescription').value = '';
+      document.getElementById('recOrigin').value = 'Salário';
+      document.getElementById('recBank').value = appState.banks?.[0]?.id || '';
+      document.getElementById('recOwner').value = defaultOwner;
+      document.getElementById('recStatus').value = 'A Receber';
+      document.getElementById('recExpected').value = '';
+      document.getElementById('recReceived').value = '0.00';
+      document.getElementById('recSubmitBtn').textContent = 'Salvar Entrada';
+      document.getElementById('recCancelBtn').classList.add('hidden');
+      updateRecPreview();
+    }
+
+    function handleSaveReceivable(e) {
+      e.preventDefault();
+      const mObj = getCurrentMonth();
+      const id = document.getElementById('recId').value;
+      const date = document.getElementById('recDate').value;
+      const description = document.getElementById('recDescription').value.trim();
+      const origin = document.getElementById('recOrigin').value;
+      const bankId = document.getElementById('recBank').value || '';
+      const owner = appState.accountType === 'single' ? (appState.people?.[0]?.id || 'p-eu') : normalizeOwnerId(document.getElementById('recOwner').value);
+      const status = document.getElementById('recStatus').value;
+      const expectedAmount = Math.max(0, Number(document.getElementById('recExpected').value) || 0);
+      let receivedAmount = Math.max(0, Number(document.getElementById('recReceived').value) || 0);
+      if (status === 'Recebido' && receivedAmount === 0) receivedAmount = expectedAmount;
+
+      const record = { id: id || `rec-${Date.now()}`, date, description, origin, bankId, owner, status, expectedAmount, receivedAmount };
+      if (id) {
+        const idx = mObj.receivables.findIndex((x) => x.id === id);
+        if (idx !== -1) mObj.receivables[idx] = record;
+      } else {
+        mObj.receivables.push(record);
+      }
+      saveAppState(true);
+      resetRecForm();
+      renderAll();
+      showToast('Entrada salva.', 'success');
+    }
+
+    function editReceivable(id) {
+      const item = getCurrentMonth().receivables.find((x) => x.id === id);
+      if (!item) return;
+      switchMainNav('entries');
+      document.getElementById('recId').value = item.id;
+      document.getElementById('recDate').value = item.date;
+      document.getElementById('recDescription').value = item.description;
+      document.getElementById('recOrigin').value = item.origin;
+      document.getElementById('recBank').value = item.bankId || '';
+      document.getElementById('recOwner').value = normalizeOwnerId(item.owner);
+      document.getElementById('recStatus').value = item.status || 'A Receber';
+      document.getElementById('recExpected').value = Number(item.expectedAmount || 0).toFixed(2);
+      document.getElementById('recReceived').value = Number(item.receivedAmount || 0).toFixed(2);
+      document.getElementById('recSubmitBtn').textContent = 'Atualizar Entrada';
+      document.getElementById('recCancelBtn').classList.remove('hidden');
+      updateRecPreview();
+    }
+
+    function deleteReceivable(id) {
+      const mObj = getCurrentMonth();
+      mObj.receivables = (mObj.receivables || []).filter((x) => x.id !== id);
+      saveAppState(true);
+      renderAll();
+      showToast('Entrada removida.', 'info');
+    }
+
+    function onPayStatusChange(keepPaid = false) {
+      const st = document.getElementById('payStatus').value;
+      const tot = Number(document.getElementById('payTotal').value) || 0;
+      const paidInput = document.getElementById('payPaid');
+      if (!keepPaid) {
+        if (st === 'Pago') paidInput.value = tot.toFixed(2);
+        else if (st === 'A Pagar') paidInput.value = '0.00';
+      } else if (st === 'Pago') {
+        paidInput.value = tot.toFixed(2);
+      }
+      updatePayPreview();
+    }
+
+    function updatePayPreview() {
+      const st = document.getElementById('payStatus').value;
+      const tot = Number(document.getElementById('payTotal').value) || 0;
+      const paid = Number(document.getElementById('payPaid').value) || 0;
+      document.getElementById('payCalcPreview').textContent = formatBRL(st === 'Pago' ? 0 : Math.max(0, tot - paid));
+    }
+
+    function togglePayRepeatMonths() {
+      const enabled = Boolean(document.getElementById('payRepeatEnabled')?.checked);
+      const wrap = document.getElementById('payRepeatMonthsWrap');
+      if (wrap) wrap.classList.toggle('hidden', !enabled);
+    }
+
+    function buildRepeatedDueDate(targetMonthKey, originalDate) {
+      const dayPart = (originalDate && String(originalDate).split('-')[2]) || '15';
+      const [yStr, mStr] = targetMonthKey.split('-');
+      const year = Number(yStr) || 2026;
+      const month = Number(mStr) || 1;
+      const lastDayOfMonth = new Date(year, month, 0).getDate();
+      const safeDay = Math.min(Math.max(1, Number(dayPart) || 15), lastDayOfMonth);
+      return `${targetMonthKey}-${String(safeDay).padStart(2, '0')}`;
+    }
+
+    function resetPayForm() {
+      const peopleList = appState.people || [];
+      const defaultOwner = appState.dashboardScope !== 'all' && peopleList.some((p) => p.id === appState.dashboardScope)
+        ? appState.dashboardScope
+        : (peopleList[0]?.id || 'p-1');
+      document.getElementById('payId').value = '';
+      document.getElementById('payDueDate').value = `${appState.activeMonth}-15`;
+      document.getElementById('payDescription').value = '';
+      document.getElementById('payCategory').value = 'Moradia';
+      document.getElementById('payBank').value = appState.banks?.[0]?.id || '';
+      document.getElementById('payCard').value = '';
+      document.getElementById('payOwner').value = defaultOwner;
+      document.getElementById('payStatus').value = 'A Pagar';
+      document.getElementById('payTotal').value = '';
+      document.getElementById('payPaid').value = '0.00';
+      document.getElementById('payRepeatMonths').value = '3';
+      togglePayCardField();
+      const repeatCb = document.getElementById('payRepeatEnabled');
+      const repeatBox = document.getElementById('payRepeatBox');
+      if (repeatCb) repeatCb.checked = false;
+      if (repeatBox) repeatBox.classList.remove('hidden');
+      togglePayRepeatMonths();
+
+      document.getElementById('paySubmitBtn').textContent = 'Salvar Conta';
+      document.getElementById('payCancelBtn').classList.add('hidden');
+      updatePayPreview();
+    }
+
+    function handleSavePayable(e) {
+      e.preventDefault();
+      const mObj = getCurrentMonth();
+      const id = document.getElementById('payId').value;
+      const dueDate = document.getElementById('payDueDate').value;
+      const description = document.getElementById('payDescription').value.trim();
+      const category = document.getElementById('payCategory').value;
+      const bankId = document.getElementById('payBank').value || '';
+      const creditCardId = document.getElementById('payCard').value || '';
+      const owner = appState.accountType === 'single' ? (appState.people?.[0]?.id || 'p-eu') : normalizeOwnerId(document.getElementById('payOwner').value);
+      const status = document.getElementById('payStatus').value;
+      const totalAmount = Math.max(0, Number(document.getElementById('payTotal').value) || 0);
+      let paidAmount = Math.max(0, Number(document.getElementById('payPaid').value) || 0);
+      if (status === 'Pago' && paidAmount === 0) paidAmount = totalAmount;
+
+      const repeatEnabled = !id && Boolean(document.getElementById('payRepeatEnabled')?.checked);
+      const repeatCount = repeatEnabled ? Math.max(1, Number(document.getElementById('payRepeatMonths')?.value) || 1) : 0;
+
+      const record = { id: id || `pay-${Date.now()}`, dueDate, description, category, bankId, creditCardId, owner, status, totalAmount, paidAmount };
+      if (id) {
+        const idx = mObj.payables.findIndex((x) => x.id === id);
+        if (idx !== -1) mObj.payables[idx] = record;
+      } else {
+        mObj.payables.push(record);
+      }
+
+      if (repeatCount > 0) {
+        for (let step = 1; step <= repeatCount; step++) {
+          const targetKey = addMonthsToKey(mObj.key, step);
+          if (!appState.months[targetKey]) {
+            appState.months[targetKey] = createEmptyMonthObj(targetKey);
+          }
+          appState.months[targetKey].payables.push({
+            id: `pay-${targetKey}-${Date.now()}-${step}`,
+            dueDate: buildRepeatedDueDate(targetKey, dueDate),
+            description,
+            category,
+            bankId,
+            creditCardId,
+            owner,
+            status: 'A Pagar',
+            totalAmount,
+            paidAmount: 0
+          });
+        }
+      }
+
+      saveAppState(true);
+      resetPayForm();
+      renderAll();
+      showToast(
+        repeatCount > 0
+          ? `Conta salva e repetida por +${repeatCount} ${repeatCount === 1 ? 'mês' : 'meses'}.`
+          : 'Conta salva.',
+        'success'
+      );
+    }
+
+    function editPayable(id) {
+      const item = getCurrentMonth().payables.find((x) => x.id === id);
+      if (!item) return;
+      switchMainNav('entries');
+      document.getElementById('payId').value = item.id;
+      document.getElementById('payDueDate').value = item.dueDate;
+      document.getElementById('payDescription').value = item.description;
+      document.getElementById('payCategory').value = item.category;
+      document.getElementById('payBank').value = item.bankId || '';
+      document.getElementById('payCard').value = item.creditCardId || '';
+      document.getElementById('payOwner').value = normalizeOwnerId(item.owner);
+      document.getElementById('payStatus').value = item.status;
+      document.getElementById('payTotal').value = Number(item.totalAmount || 0).toFixed(2);
+      document.getElementById('payPaid').value = Number(item.paidAmount || 0).toFixed(2);
+      togglePayCardField();
+      const repeatBox = document.getElementById('payRepeatBox');
+      if (repeatBox) repeatBox.classList.add('hidden');
+      document.getElementById('paySubmitBtn').textContent = 'Atualizar Conta';
+      document.getElementById('payCancelBtn').classList.remove('hidden');
+      updatePayPreview();
+    }
+
+    function deletePayable(id) {
+      const mObj = getCurrentMonth();
+      mObj.payables = (mObj.payables || []).filter((x) => x.id !== id);
+      saveAppState(true);
+      renderAll();
+      showToast('Conta removida.', 'info');
+    }
+
+    function resetTransferForm() {
+      const banks = appState.banks || [];
+      document.getElementById('trfId').value = '';
+      document.getElementById('trfDate').value = `${appState.activeMonth}-10`;
+      document.getElementById('trfFromBank').value = banks[0]?.id || '';
+      document.getElementById('trfToBank').value = banks[1]?.id || banks[0]?.id || '';
+      document.getElementById('trfAmount').value = '';
+      document.getElementById('trfNote').value = '';
+      document.getElementById('trfSubmitBtn').textContent = 'Registrar Transferência';
+      document.getElementById('trfCancelBtn').classList.add('hidden');
+    }
+
+    function handleSaveTransfer(e) {
+      e.preventDefault();
+      const mObj = getCurrentMonth();
+      const id = document.getElementById('trfId').value;
+      const date = document.getElementById('trfDate').value;
+      const fromBankId = document.getElementById('trfFromBank').value;
+      const toBankId = document.getElementById('trfToBank').value;
+      const amount = Math.max(0, Number(document.getElementById('trfAmount').value) || 0);
+      const note = document.getElementById('trfNote').value.trim();
+
+      if (!fromBankId || !toBankId || fromBankId === toBankId) {
+        showToast('Escolha bancos de origem e destino diferentes.', 'error');
+        return;
+      }
+      if (amount <= 0) {
+        showToast('Informe um valor válido.', 'error');
+        return;
+      }
+
+      if (!Array.isArray(mObj.transfers)) mObj.transfers = [];
+      const row = { id: id || `trf-${Date.now()}`, date, fromBankId, toBankId, amount, note };
+      if (id) {
+        const idx = mObj.transfers.findIndex((x) => x.id === id);
+        if (idx !== -1) mObj.transfers[idx] = row;
+      } else {
+        mObj.transfers.push(row);
+      }
+      saveAppState(true);
+      resetTransferForm();
+      renderAll();
+      showToast('Transferência salva.', 'success');
+    }
+
+    function editTransfer(id) {
+      const item = (getCurrentMonth().transfers || []).find((x) => x.id === id);
+      if (!item) return;
+      switchMainNav('entries');
+      document.getElementById('trfId').value = item.id;
+      document.getElementById('trfDate').value = item.date;
+      document.getElementById('trfFromBank').value = item.fromBankId;
+      document.getElementById('trfToBank').value = item.toBankId;
+      document.getElementById('trfAmount').value = Number(item.amount || 0).toFixed(2);
+      document.getElementById('trfNote').value = item.note || '';
+      document.getElementById('trfSubmitBtn').textContent = 'Atualizar Transferência';
+      document.getElementById('trfCancelBtn').classList.remove('hidden');
+    }
+
+    function deleteTransfer(id) {
+      const mObj = getCurrentMonth();
+      mObj.transfers = (mObj.transfers || []).filter((x) => x.id !== id);
+      saveAppState(true);
+      renderAll();
+      showToast('Transferência removida.', 'info');
+    }
+
+    function renderEntriesSection(monthObj) {
+      const isCouple = appState.accountType === 'couple';
+      const scope = isCouple ? normalizeScopeValue(appState.dashboardScope) : 'all';
+      const m = computeMetrics(monthObj.key, scope);
+      document.getElementById('recPendingBadge').textContent = formatBRL(m.pendingReceivable);
+      document.getElementById('payRemainingBadge').textContent = formatBRL(m.remainingPayable);
+
+      const recs = (monthObj.receivables || []).filter((r) => !isCouple || scope === 'all' || normalizeOwnerId(r.owner) === scope);
+      document.getElementById('receivablesTbody').innerHTML = recs.length === 0
+        ? `<tr><td colspan="${isCouple ? 10 : 9}" class="py-6 text-center text-slatebrand-400">Nenhuma entrada neste mês.</td></tr>`
+        : recs.map((r) => {
+            const rOwnerId = normalizeOwnerId(r.owner);
+            const rLabel = getPersonName(rOwnerId);
+            const isSecond = (appState.people || []).findIndex((p) => p.id === rOwnerId) % 2 === 1;
+            return `
+              <tr class="hover:bg-slatebrand-50/70">
+                <td class="py-2.5 px-3 text-slatebrand-600 whitespace-nowrap">${formatDateBR(r.date)}</td>
+                <td class="py-2.5 px-3 font-medium text-slatebrand-800">${escapeHTML(r.description)}</td>
+                <td class="py-2.5 px-3 text-slatebrand-600">${escapeHTML(r.origin)}</td>
+                <td class="py-2.5 px-3 text-slatebrand-600">${escapeHTML(getBankName(r.bankId))}</td>
+                ${isCouple ? `<td class="py-2.5 px-3"><span class="text-[11px] font-semibold px-2 py-0.5 rounded-full ${isSecond ? 'bg-sage-50 text-sage-700' : 'bg-slatebrand-100 text-slatebrand-800'}">${escapeHTML(rLabel)}</span></td>` : ''}
+                <td class="py-2.5 px-3"><span class="text-[11px] font-semibold px-2 py-0.5 rounded-full ${statusPill(r.status)}">${escapeHTML(r.status)}</span></td>
+                <td class="py-2.5 px-3 text-right">${formatBRL(r.expectedAmount)}</td>
+                <td class="py-2.5 px-3 text-right text-sage-700 font-medium">${formatBRL(r.receivedAmount)}</td>
+                <td class="py-2.5 px-3 text-right font-semibold">${formatBRL(getRecRemaining(r))}</td>
+                <td class="py-2.5 px-3 text-center whitespace-nowrap">
+                  <button type="button" onclick="editReceivable('${r.id}')" class="px-2 py-1 text-xs text-slatebrand-700 hover:bg-slatebrand-100 rounded cursor-pointer">Editar</button>
+                  <button type="button" onclick="deleteReceivable('${r.id}')" class="px-2 py-1 text-xs text-red-600 hover:bg-red-50 rounded cursor-pointer">Excluir</button>
+                </td>
+              </tr>
+            `;
+          }).join('');
+
+      const pays = (monthObj.payables || []).filter((p) => !isCouple || scope === 'all' || normalizeOwnerId(p.owner) === scope);
+      document.getElementById('payablesTbody').innerHTML = pays.length === 0
+        ? `<tr><td colspan="${isCouple ? 11 : 10}" class="py-6 text-center text-slatebrand-400">Nenhuma conta neste mês.</td></tr>`
+        : pays.map((p) => {
+            const pOwnerId = normalizeOwnerId(p.owner);
+            const pLabel = getPersonName(pOwnerId);
+            const isSecond = (appState.people || []).findIndex((person) => person.id === pOwnerId) % 2 === 1;
+            return `
+              <tr class="hover:bg-slatebrand-50/70">
+                <td class="py-2.5 px-3 text-slatebrand-600 whitespace-nowrap">${formatDateBR(p.dueDate)}</td>
+                <td class="py-2.5 px-3 font-medium text-slatebrand-800">${escapeHTML(p.description)}</td>
+                <td class="py-2.5 px-3 text-slatebrand-600">${escapeHTML(p.category)}</td>
+                <td class="py-2.5 px-3 text-slatebrand-600">${escapeHTML(getBankName(p.bankId))}</td>
+                <td class="py-2.5 px-3 text-slatebrand-700 font-medium">${escapeHTML(getCreditCardName(p.creditCardId))}</td>
+                ${isCouple ? `<td class="py-2.5 px-3"><span class="text-[11px] font-semibold px-2 py-0.5 rounded-full ${isSecond ? 'bg-sage-50 text-sage-700' : 'bg-slatebrand-100 text-slatebrand-800'}">${escapeHTML(pLabel)}</span></td>` : ''}
+                <td class="py-2.5 px-3"><span class="text-[11px] font-semibold px-2 py-0.5 rounded-full ${statusPill(p.status)}">${escapeHTML(p.status)}</span></td>
+                <td class="py-2.5 px-3 text-right">${formatBRL(p.totalAmount)}</td>
+                <td class="py-2.5 px-3 text-right text-sage-700 font-medium">${formatBRL(p.paidAmount)}</td>
+                <td class="py-2.5 px-3 text-right font-semibold">${formatBRL(getPayRemaining(p))}</td>
+                <td class="py-2.5 px-3 text-center whitespace-nowrap">
+                  <button type="button" onclick="editPayable('${p.id}')" class="px-2 py-1 text-xs text-slatebrand-700 hover:bg-slatebrand-100 rounded cursor-pointer">Editar</button>
+                  <button type="button" onclick="deletePayable('${p.id}')" class="px-2 py-1 text-xs text-red-600 hover:bg-red-50 rounded cursor-pointer">Excluir</button>
+                </td>
+              </tr>
+            `;
+          }).join('');
+
+      const trfs = monthObj.transfers || [];
+      const trfSum = trfs.reduce((s, t) => s + (Number(t.amount) || 0), 0);
+      document.getElementById('trfTotalBadge').textContent = formatBRL(trfSum);
+      document.getElementById('transfersTbody').innerHTML = trfs.length === 0
+        ? `<tr><td colspan="6" class="py-6 text-center text-slatebrand-400">Nenhuma transferência neste mês.</td></tr>`
+        : trfs.map((t) => `
+            <tr class="hover:bg-slatebrand-50/70">
+              <td class="py-2.5 px-3 text-slatebrand-600 whitespace-nowrap">${formatDateBR(t.date)}</td>
+              <td class="py-2.5 px-3 font-medium text-slatebrand-800">${escapeHTML(getBankName(t.fromBankId))}</td>
+              <td class="py-2.5 px-3 font-medium text-sage-700">${escapeHTML(getBankName(t.toBankId))}</td>
+              <td class="py-2.5 px-3 text-slatebrand-600">${escapeHTML(t.note || '—')}</td>
+              <td class="py-2.5 px-3 text-right font-bold text-slatebrand-800">${formatBRL(t.amount)}</td>
+              <td class="py-2.5 px-3 text-center whitespace-nowrap">
+                <button type="button" onclick="editTransfer('${t.id}')" class="px-2 py-1 text-xs text-slatebrand-700 hover:bg-slatebrand-100 rounded cursor-pointer">Editar</button>
+                <button type="button" onclick="deleteTransfer('${t.id}')" class="px-2 py-1 text-xs text-red-600 hover:bg-red-50 rounded cursor-pointer">Excluir</button>
+              </td>
+            </tr>
+          `).join('');
+    }
+
+    function resetVaForm() {
+      const peopleList = appState.people || [];
+      const defaultOwner = appState.dashboardScope !== 'all' && peopleList.some((p) => p.id === appState.dashboardScope)
+        ? appState.dashboardScope
+        : (peopleList[0]?.id || 'p-1');
+      document.getElementById('vaId').value = '';
+      document.getElementById('vaDate').value = `${appState.activeMonth}-05`;
+      document.getElementById('vaDescription').value = '';
+      document.getElementById('vaType').value = 'Crédito Recebido';
+      document.getElementById('vaOwner').value = defaultOwner;
+      document.getElementById('vaSource').value = '';
+      document.getElementById('vaAmount').value = '';
+      document.getElementById('vaSubmitBtn').textContent = 'Salvar VA';
+      document.getElementById('vaCancelBtn').classList.add('hidden');
+    }
+
+    function handleSaveVA(e) {
+      e.preventDefault();
+      const mObj = getCurrentMonth();
+      const id = document.getElementById('vaId').value;
+      const date = document.getElementById('vaDate').value;
+      const description = document.getElementById('vaDescription').value.trim();
+      const type = document.getElementById('vaType').value;
+      const owner = appState.accountType === 'single' ? (appState.people?.[0]?.id || 'p-eu') : normalizeOwnerId(document.getElementById('vaOwner').value);
+      const source = document.getElementById('vaSource').value.trim();
+      const amount = Math.max(0, Number(document.getElementById('vaAmount').value) || 0);
+      if (!description || amount <= 0) return;
+
+      if (!Array.isArray(mObj.valeAlimentacao)) mObj.valeAlimentacao = [];
+      const record = { id: id || `va-${Date.now()}`, date, description, type, owner, source, amount };
+      if (id) {
+        const idx = mObj.valeAlimentacao.findIndex((x) => x.id === id);
+        if (idx !== -1) mObj.valeAlimentacao[idx] = record;
+      } else {
+        mObj.valeAlimentacao.push(record);
+      }
+      saveAppState(true);
+      resetVaForm();
+      renderAll();
+      showToast('Lançamento de VA salvo.', 'success');
+    }
+
+    function editVA(id) {
+      const item = (getCurrentMonth().valeAlimentacao || []).find((x) => x.id === id);
+      if (!item) return;
+      switchMainNav('va');
+      document.getElementById('vaId').value = item.id;
+      document.getElementById('vaDate').value = item.date;
+      document.getElementById('vaDescription').value = item.description;
+      document.getElementById('vaType').value = item.type;
+      document.getElementById('vaOwner').value = normalizeOwnerId(item.owner);
+      document.getElementById('vaSource').value = item.source || '';
+      document.getElementById('vaAmount').value = Number(item.amount || 0).toFixed(2);
+      document.getElementById('vaSubmitBtn').textContent = 'Atualizar VA';
+      document.getElementById('vaCancelBtn').classList.remove('hidden');
+    }
+
+    function deleteVA(id) {
+      const mObj = getCurrentMonth();
+      mObj.valeAlimentacao = (mObj.valeAlimentacao || []).filter((x) => x.id !== id);
+      saveAppState(true);
+      renderAll();
+      showToast('Lançamento de VA removido.', 'info');
+    }
+
+    function renderVaSection(monthObj) {
+      const isCouple = appState.accountType === 'couple';
+      const scope = isCouple ? normalizeScopeValue(appState.dashboardScope) : 'all';
+      const m = computeMetrics(monthObj.key, scope);
+      document.getElementById('vaTabBalance').textContent = formatBRL(m.vaBalance);
+
+      const list = (monthObj.valeAlimentacao || []).filter((v) => !isCouple || scope === 'all' || normalizeOwnerId(v.owner) === scope);
+      let running = 0;
+
+      document.getElementById('vaTbody').innerHTML = list.length === 0
+        ? `<tr><td colspan="${isCouple ? 8 : 7}" class="py-6 text-center text-slatebrand-400">Nenhum lançamento de Vale Alimentação neste mês.</td></tr>`
+        : list.map((v) => {
+            const amt = Number(v.amount) || 0;
+            const isCredit = v.type === 'Crédito Recebido';
+            running += isCredit ? amt : -amt;
+            const vOwnerId = normalizeOwnerId(v.owner);
+            const vLabel = getPersonName(vOwnerId);
+            const isSecond = (appState.people || []).findIndex((p) => p.id === vOwnerId) % 2 === 1;
+            return `
+              <tr class="hover:bg-slatebrand-50/70">
+                <td class="py-2.5 px-3 text-slatebrand-600 whitespace-nowrap">${formatDateBR(v.date)}</td>
+                <td class="py-2.5 px-3 font-medium text-slatebrand-800">${escapeHTML(v.description)}</td>
+                <td class="py-2.5 px-3"><span class="text-[11px] font-semibold px-2 py-0.5 rounded-full ${isCredit ? 'bg-sage-100 text-sage-700' : 'bg-slatebrand-100 text-slatebrand-700'}">${escapeHTML(v.type)}</span></td>
+                ${isCouple ? `<td class="py-2.5 px-3"><span class="text-[11px] font-semibold px-2 py-0.5 rounded-full ${isSecond ? 'bg-sage-50 text-sage-700' : 'bg-slatebrand-100 text-slatebrand-800'}">${escapeHTML(vLabel)}</span></td>` : ''}
+                <td class="py-2.5 px-3 text-slatebrand-600">${escapeHTML(v.source || '—')}</td>
+                <td class="py-2.5 px-3 text-right font-semibold ${isCredit ? 'text-sage-700' : 'text-slatebrand-800'}">${isCredit ? '+' : '-'}${formatBRL(amt)}</td>
+                <td class="py-2.5 px-3 text-right font-bold ${running >= 0 ? 'text-sage-700' : 'text-red-600'}">${formatBRL(running)}</td>
+                <td class="py-2.5 px-3 text-center whitespace-nowrap">
+                  <button type="button" onclick="editVA('${v.id}')" class="px-2 py-1 text-xs text-slatebrand-700 hover:bg-slatebrand-100 rounded cursor-pointer">Editar</button>
+                  <button type="button" onclick="deleteVA('${v.id}')" class="px-2 py-1 text-xs text-red-600 hover:bg-red-50 rounded cursor-pointer">Excluir</button>
+                </td>
+              </tr>
+            `;
+          }).join('');
+    }
+
+    function renderSpaceSection(monthObj = getCurrentMonth()) {
+      const isCouple = appState.accountType === 'couple';
+      const coupleBtn = document.getElementById('spaceModeCoupleBtn');
+      const singleBtn = document.getElementById('spaceModeSingleBtn');
+      if (coupleBtn && singleBtn) {
+        coupleBtn.className = isCouple
+          ? 'p-4 rounded-2xl border text-left transition cursor-pointer border-sage-600 bg-sage-50/80 ring-1 ring-sage-600'
+          : 'p-4 rounded-2xl border text-left transition cursor-pointer border-slatebrand-200 bg-white hover:bg-slatebrand-50';
+        singleBtn.className = !isCouple
+          ? 'p-4 rounded-2xl border text-left transition cursor-pointer border-sage-600 bg-sage-50/80 ring-1 ring-sage-600'
+          : 'p-4 rounded-2xl border text-left transition cursor-pointer border-slatebrand-200 bg-white hover:bg-slatebrand-50';
+      }
+
+      const peopleList = appState.people || [];
+      const peopleBadge = document.getElementById('peopleCountBadge');
+      if (peopleBadge) peopleBadge.textContent = `${peopleList.length} ${peopleList.length === 1 ? 'pessoa' : 'pessoas'}`;
+
+      const peopleBox = document.getElementById('peopleManagerList');
+      if (peopleBox) {
+        peopleBox.innerHTML = peopleList.map((person) => `
+          <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-white border border-slatebrand-200">
+            <input
+              type="text"
+              value="${escapeHTML(person.name)}"
+              onchange="handleRenamePerson('${person.id}', this.value)"
+              class="flex-1 rounded-lg border border-slatebrand-300 bg-slatebrand-50/50 px-3 py-1.5 text-xs sm:text-sm font-medium text-slatebrand-800 focus:outline-none focus:ring-2 focus:ring-sage-600 focus:bg-white"
+            />
+            <button
+              type="button"
+              onclick="handleRemovePerson('${person.id}')"
+              class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-red-600 hover:bg-red-50 cursor-pointer shrink-0"
+            >
+              Remover
+            </button>
+          </div>
+        `).join('');
+      }
+
+      const banksList = appState.banks || [];
+      const banksBadge = document.getElementById('banksCountBadge');
+      if (banksBadge) banksBadge.textContent = `${banksList.length} ${banksList.length === 1 ? 'banco' : 'bancos'}`;
+
+      const banksBox = document.getElementById('banksManagerList');
+      if (banksBox) {
+        banksBox.innerHTML = banksList.map((bank) => {
+          const inc = (monthObj.receivables || []).filter((r) => r.bankId === bank.id).reduce((s, r) => s + (Number(r.receivedAmount) || 0), 0);
+          const exp = (monthObj.payables || []).filter((p) => p.bankId === bank.id).reduce((s, p) => s + (Number(p.paidAmount) || 0), 0);
+          const trfIn = (monthObj.transfers || []).filter((t) => t.toBankId === bank.id).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+          const trfOut = (monthObj.transfers || []).filter((t) => t.fromBankId === bank.id).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+          const net = inc + trfIn - exp - trfOut;
+          return `
+            <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-white border border-slatebrand-200">
+              <input
+                type="text"
+                value="${escapeHTML(bank.name)}"
+                onchange="handleRenameBank('${bank.id}', this.value)"
+                class="flex-1 min-w-[160px] rounded-lg border border-slatebrand-300 bg-slatebrand-50/50 px-3 py-1.5 text-xs sm:text-sm font-medium text-slatebrand-800 focus:outline-none focus:ring-2 focus:ring-sage-600 focus:bg-white"
+              />
+              <span class="text-xs font-bold tabular-nums px-2 ${net >= 0 ? 'text-sage-700' : 'text-red-600'}">
+                Mês: ${formatBRL(net)}
+              </span>
+              <button
+                type="button"
+                onclick="handleRemoveBank('${bank.id}')"
+                class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-red-600 hover:bg-red-50 cursor-pointer shrink-0"
+              >
+                Remover
+              </button>
+            </div>
+          `;
+        }).join('');
+      }
+
+      const cardsList = appState.creditCards || [];
+      const cardsBadge = document.getElementById('cardsCountBadge');
+      if (cardsBadge) cardsBadge.textContent = `${cardsList.length} ${cardsList.length === 1 ? 'cartão' : 'cartões'}`;
+
+      const cardsBox = document.getElementById('cardsManagerList');
+      if (cardsBox) {
+        cardsBox.innerHTML = cardsList.map((card) => {
+          const cardMonthTotal = (monthObj.payables || [])
+            .filter((p) => p.creditCardId === card.id)
+            .reduce((s, p) => s + (Number(p.totalAmount) || 0), 0);
+          return `
+            <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-white border border-slatebrand-200">
+              <input
+                type="text"
+                value="${escapeHTML(card.name)}"
+                onchange="handleRenameCreditCard('${card.id}', this.value)"
+                class="flex-1 min-w-[160px] rounded-lg border border-slatebrand-300 bg-slatebrand-50/50 px-3 py-1.5 text-xs sm:text-sm font-medium text-slatebrand-800 focus:outline-none focus:ring-2 focus:ring-sage-600 focus:bg-white"
+              />
+              <span class="text-xs font-bold text-slatebrand-800 tabular-nums px-2">
+                Mês: ${formatBRL(cardMonthTotal)}
+              </span>
+              <button
+                type="button"
+                onclick="handleRemoveCreditCard('${card.id}')"
+                class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-red-600 hover:bg-red-50 cursor-pointer shrink-0"
+              >
+                Remover
+              </button>
+            </div>
+          `;
+        }).join('');
+      }
+
+      const codeBadge = document.getElementById('currentSpaceCodeBadge');
+      if (codeBadge) codeBadge.textContent = appState.spaceCode;
+      updateFirebaseBadges();
+    }
+
+    // =========================================================================
+    // LIMPAR MÊS E EXPORTAÇÃO JSON / CSV
+    // =========================================================================
+    function restoreDefaultData() {
+      const mObj = getCurrentMonth();
+      mObj.receivables = [];
+      mObj.payables = [];
+      mObj.transfers = [];
+      mObj.valeAlimentacao = [];
+      saveAppState(true);
+      resetRecForm();
+      resetPayForm();
+      resetTransferForm();
+      resetVaForm();
+      renderAll();
+      showToast(`Lançamentos de ${formatMonthLabel(mObj.key)} zerados.`, 'info');
+    }
+
+    function exportJSON() {
+      try {
+        const payload = {
+          exportedAt: new Date().toISOString(),
+          currency: 'BRL',
+          accountType: appState.accountType,
+          people: appState.people,
+          banks: appState.banks,
+          creditCards: appState.creditCards,
+          activeMonth: appState.activeMonth,
+          months: appState.months
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+        downloadFile(blob, 'controle-financeiro.json');
+        showToast('JSON exportado.', 'success');
+      } catch (err) {
+        console.error('Erro ao exportar JSON:', err);
+        showToast('Erro ao exportar JSON.', 'error');
+      }
+    }
+
+    function exportCSV() {
+      try {
+        const sep = ';';
+        const lines = [[
+          'MES', 'TIPO', 'DATA', 'DESCRICAO', 'CATEGORIA_OU_ORIGEM',
+          'BANCO', 'CARTAO', 'PESSOA', 'STATUS', 'TOTAL_OU_PREVISTO', 'PAGO_OU_RECEBIDO'
+        ].join(sep)];
+
+        getSortedMonthKeys().forEach((k) => {
+          const mObj = appState.months[k];
+          const lbl = formatMonthLabel(k);
+
+          (mObj.receivables || []).forEach((r) => {
+            lines.push([
+              `"${lbl}"`, 'ENTRADA', r.date || '', `"${String(r.description || '').replace(/"/g, '""')}"`,
+              `"${r.origin || ''}"`, `"${getBankName(r.bankId)}"`, '—',
+              `"${getPersonName(r.owner)}"`, `"${r.status || ''}"`,
+              numCsv(r.expectedAmount), numCsv(r.receivedAmount)
+            ].join(sep));
+          });
+
+          (mObj.payables || []).forEach((p) => {
+            lines.push([
+              `"${lbl}"`, 'CONTA', p.dueDate || '', `"${String(p.description || '').replace(/"/g, '""')}"`,
+              `"${p.category || ''}"`, `"${getBankName(p.bankId)}"`, `"${getCreditCardName(p.creditCardId)}"`,
+              `"${getPersonName(p.owner)}"`, `"${p.status || ''}"`,
+              numCsv(p.totalAmount), numCsv(p.paidAmount)
+            ].join(sep));
+          });
+
+          (mObj.transfers || []).forEach((t) => {
+            lines.push([
+              `"${lbl}"`, 'TRANSFERENCIA', t.date || '', `"${String(t.note || 'Transferência').replace(/"/g, '""')}"`,
+              'Transferência', `"${getBankName(t.fromBankId)} -> ${getBankName(t.toBankId)}"`, '—',
+              '—', 'Concluída', numCsv(t.amount), numCsv(t.amount)
+            ].join(sep));
+          });
+        });
+
+        const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+        downloadFile(blob, 'controle-financeiro.csv');
+        showToast('CSV exportado.', 'success');
+      } catch (err) {
+        console.error('Erro ao exportar CSV:', err);
+        showToast('Erro ao exportar CSV.', 'error');
+      }
+    }
+
+    function numCsv(v) {
+      return (Number(v) || 0).toFixed(2).replace('.', ',');
+    }
+
+    function downloadFile(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    // =========================================================================
+    // INICIALIZAÇÃO
+    // =========================================================================
+    window.addEventListener('resize', () => {
+      if (appState.authenticated && appState.mainNav === 'dashboard') {
+        renderComparisonChart(appState.dashboardScope);
+      }
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      setAuthMode('login');
+      setAuthAccountType(appState.accountType || 'couple');
+      setChartMode(appState.chartMode || 'planned');
+      if (appState.authenticated) {
+        showAppShell();
+        switchMainNav(appState.mainNav || 'dashboard');
+      } else {
+        showAuthScreen();
+      }
+    });
+  </script>
+</body>
+</html>
