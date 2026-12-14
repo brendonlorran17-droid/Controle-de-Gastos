@@ -596,6 +596,20 @@
             <input id="authPassword" type="password" required minlength="6" placeholder="Mínimo 6 caracteres" />
           </div>
 
+                      <div class="field">
+              <label>Modo de Armazenamento</label>
+              <div class="profile-picker" id="authStoragePicker">
+                <button type="button" id="pickStorageLocal" class="profile-option selected">
+                  <strong>Armazenamento Local</strong>
+                  <span>Salvo no navegador (rápido e offline)</span>
+                </button>
+                <button type="button" id="pickStorageFirebase" class="profile-option">
+                  <strong>Firebase (Nuvem)</strong>
+                  <span>Sincronização online na nuvem</span>
+                </button>
+              </div>
+            </div>
+
           <button type="submit" id="authSubmitBtn" class="btn btn-primary btn-full">Entrar</button>
         </form>
 
@@ -625,6 +639,14 @@
           </div>
 
           <div class="row">
+                      <div class="row">
+            <div>
+              <label for="storageModeSelect" style="margin-bottom: 2px; font-size: 11px;">Armazenamento</label>
+              <select id="storageModeSelect" style="width: auto; min-width: 175px; padding: 6px 10px; font-size: 12px;">
+                <option value="local">Armazenamento Local</option>
+                <option value="firebase">Firebase (Nuvem)</option>
+              </select>
+            </div>
             <span id="syncPill" class="status-pill"><span class="dot"></span> Salvo</span>
             <button type="button" id="seedTestBtn" class="btn btn-secondary btn-sm">Carregar Dados Teste</button>
             <button type="button" id="installBtn" class="btn btn-secondary btn-sm hidden">Instalar App</button>
@@ -646,6 +668,7 @@
                 <input id="newMonthInput" type="month" style="width: 170px;" />
                 <button type="button" id="addMonthBtn" class="btn btn-secondary">Criar Mês</button>
                 <button type="button" id="nextMonthsBtn" class="btn btn-secondary">+3 Meses</button>
+                <button type="button" id="deleteMonthBtn" class="btn btn-danger">Excluir Mês</button>
               </div>
             </div>
           </div>
@@ -690,7 +713,7 @@
                 <input id="editField2" type="number" step="0.01" required />
               </div>
             </div>
-            <div id="editEntryExtras" class="grid-2 hidden">
+            <div id="editEntryExtras" class="grid-3 hidden">
               <div class="field">
                 <label for="editEntryPerson">Pessoa</label>
                 <select id="editEntryPerson"></select>
@@ -700,6 +723,20 @@
                 <select id="editEntryScope">
                   <option value="joint">Conjunto</option>
                   <option value="individual">Individual</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="editEntryCategory">Categoria</label>
+                <select id="editEntryCategory">
+                  <option value="Moradia">Moradia</option>
+                  <option value="Alimentação">Alimentação</option>
+                  <option value="Contas & Serviços">Contas &amp; Serviços</option>
+                  <option value="Transporte">Transporte</option>
+                  <option value="Saúde">Saúde</option>
+                  <option value="Lazer">Lazer</option>
+                  <option value="Cartão de Crédito">Cartão de Crédito</option>
+                  <option value="Entrada / Receita">Entrada / Receita</option>
+                  <option value="Outros">Outros</option>
                 </select>
               </div>
             </div>
@@ -851,9 +888,22 @@
                   <label for="incBank">Banco de Destino</label>
                   <select id="incBank"></select>
                 </div>
-                <div class="check-inline" style="margin-bottom: 14px;">
-                  <input id="incRepeat" type="checkbox" />
-                  <label for="incRepeat">Repetir nos próximos 3 meses</label>
+                <div class="field">
+                  <label for="incRepeatCount">Repetir por quantos meses adicionais?</label>
+                  <select id="incRepeatCount">
+                    <option value="0">Não repetir (apenas este mês)</option>
+                    <option value="1">+1 mês (total 2 meses)</option>
+                    <option value="2">+2 meses (total 3 meses)</option>
+                    <option value="3" selected>+3 meses (total 4 meses)</option>
+                    <option value="4">+4 meses (total 5 meses)</option>
+                    <option value="5">+5 meses (total 6 meses)</option>
+                    <option value="6">+6 meses (total 7 meses)</option>
+                    <option value="7">+7 meses (total 8 meses)</option>
+                    <option value="8">+8 meses (total 9 meses)</option>
+                    <option value="9">+9 meses (total 10 meses)</option>
+                    <option value="10">+10 meses (total 11 meses)</option>
+                    <option value="11">+11 meses (total 12 meses)</option>
+                  </select>
                 </div>
                 <button type="submit" class="btn btn-primary btn-full">Adicionar Entrada</button>
               </form>
@@ -862,9 +912,24 @@
             <div class="card" style="background: var(--surface-2);">
               <h3 style="margin-bottom: 12px;">Nova Conta a Pagar</h3>
               <form id="expenseForm">
-                <div class="field">
-                  <label for="expDesc">Descrição</label>
-                  <input id="expDesc" type="text" required placeholder="Ex.: Aluguel, Mercado, Internet" />
+                <div class="grid-2">
+                  <div class="field">
+                    <label for="expDesc">Descrição</label>
+                    <input id="expDesc" type="text" required placeholder="Ex.: Aluguel, Mercado, Internet" />
+                  </div>
+                  <div class="field">
+                    <label for="expCategory">Categoria da Conta</label>
+                    <select id="expCategory">
+                      <option value="Moradia">Moradia</option>
+                      <option value="Alimentação">Alimentação</option>
+                      <option value="Contas & Serviços">Contas &amp; Serviços</option>
+                      <option value="Transporte">Transporte</option>
+                      <option value="Saúde">Saúde</option>
+                      <option value="Lazer">Lazer</option>
+                      <option value="Cartão de Crédito">Cartão de Crédito</option>
+                      <option value="Outros">Outros</option>
+                    </select>
+                  </div>
                 </div>
                 <div class="grid-2">
                   <div class="field">
@@ -903,9 +968,22 @@
                     <select id="expCard"></select>
                   </div>
                 </div>
-                <div class="check-inline" style="margin-bottom: 14px;">
-                  <input id="expRepeat" type="checkbox" />
-                  <label for="expRepeat">Repetir nos próximos 3 meses</label>
+                <div class="field">
+                  <label for="expRepeatCount">Repetir por quantas vezes (meses adicionais)?</label>
+                  <select id="expRepeatCount">
+                    <option value="0">Não repetir (apenas este mês)</option>
+                    <option value="1">+1 mês (total 2 meses)</option>
+                    <option value="2">+2 meses (total 3 meses)</option>
+                    <option value="3" selected>+3 meses (total 4 meses)</option>
+                    <option value="4">+4 meses (total 5 meses)</option>
+                    <option value="5">+5 meses (total 6 meses)</option>
+                    <option value="6">+6 meses (total 7 meses)</option>
+                    <option value="7">+7 meses (total 8 meses)</option>
+                    <option value="8">+8 meses (total 9 meses)</option>
+                    <option value="9">+9 meses (total 10 meses)</option>
+                    <option value="10">+10 meses (total 11 meses)</option>
+                    <option value="11">+11 meses (total 12 meses)</option>
+                  </select>
                 </div>
                 <button type="submit" class="btn btn-primary btn-full">Adicionar Conta a Pagar</button>
               </form>
@@ -953,10 +1031,21 @@
                     <option value="joint">Conjunto</option>
                     <option value="individual">Individual</option>
                   </select>
-                  <div class="check-inline" style="margin: 0;">
-                    <input id="vaRepeat" type="checkbox" />
-                    <label for="vaRepeat">Repetir nos próximos 3 meses</label>
-                  </div>
+                  <label for="vaRepeatCount" style="margin: 0;">Repetir:</label>
+                  <select id="vaRepeatCount" style="width: auto; min-width: 195px;">
+                    <option value="0">Não repetir (apenas este mês)</option>
+                    <option value="1">+1 mês (total 2 meses)</option>
+                    <option value="2">+2 meses (total 3 meses)</option>
+                    <option value="3">+3 meses (total 4 meses)</option>
+                    <option value="4">+4 meses (total 5 meses)</option>
+                    <option value="5">+5 meses (total 6 meses)</option>
+                    <option value="6">+6 meses (total 7 meses)</option>
+                    <option value="7">+7 meses (total 8 meses)</option>
+                    <option value="8">+8 meses (total 9 meses)</option>
+                    <option value="9">+9 meses (total 10 meses)</option>
+                    <option value="10">+10 meses (total 11 meses)</option>
+                    <option value="11">+11 meses (total 12 meses)</option>
+                  </select>
                 </div>
                 <button type="submit" class="btn btn-primary">Salvar Movimentação de VA</button>
               </div>
@@ -1097,13 +1186,39 @@
 
     const STORAGE_KEY = "cf_casais_solteiros_v4";
     const ACCOUNTS_KEY = "cf_contas_v4";
+    const STORAGE_PREF_KEY = "cf_storage_mode_pref_v1";
 
     let authMode = "login";
     let selectedProfileType = "couple";
+    let selectedStorageMode = localStorage.getItem(STORAGE_PREF_KEY) || "local";
     let currentUser = null;
     let cloudAvailable = true;
     let deferredInstallPrompt = null;
     let state = null;
+
+    function isFirebaseSelected() {
+      return (state?.storageMode || selectedStorageMode) === "firebase";
+    }
+
+    function setStorageModePreference(mode, persistExisting = true) {
+      const cleanMode = mode === "firebase" ? "firebase" : "local";
+      selectedStorageMode = cleanMode;
+      localStorage.setItem(STORAGE_PREF_KEY, cleanMode);
+
+      if ($("pickStorageLocal")) {
+        $("pickStorageLocal").classList.toggle("selected", cleanMode === "local");
+      }
+      if ($("pickStorageFirebase")) {
+        $("pickStorageFirebase").classList.toggle("selected", cleanMode === "firebase");
+      }
+      if ($("storageModeSelect")) {
+        $("storageModeSelect").value = cleanMode;
+      }
+      if (state && persistExisting) {
+        state.storageMode = cleanMode;
+        persistState();
+      }
+    }
 
     const $ = (id) => document.getElementById(id);
 
@@ -1230,29 +1345,39 @@
     }
 
     async function persistState() {
+      if (state && !state.storageMode) {
+        state.storageMode = selectedStorageMode;
+      }
       saveLocalState();
-      if (!currentUser || !cloudAvailable || currentUser.uid.startsWith("acc_")) {
-        updateSyncPill("Salvo", "#0f766e");
+
+      if (!isFirebaseSelected()) {
+        updateSyncPill("Local", "#0f766e");
         return;
       }
 
-      updateSyncPill("A guardar...", "#d97706");
+      if (!currentUser || !cloudAvailable || currentUser.uid.startsWith("acc_")) {
+        updateSyncPill("Firebase (Local)", "#d97706");
+        return;
+      }
+
+      updateSyncPill("Salvando Firebase...", "#d97706");
       try {
         await setDoc(doc(_db, "users", currentUser.uid), state, { merge: true });
-        updateSyncPill("Salvo", "#0f766e");
+        updateSyncPill("Firebase", "#0f766e");
       } catch (err) {
         if (err && (err.code === "permission-denied" || err.code === "unavailable")) {
           cloudAvailable = false;
         }
-        updateSyncPill("Salvo", "#0f766e");
+        updateSyncPill("Local (Fallback)", "#b45309");
       }
     }
 
     async function loadUserWorkspace(userInfo, fallbackMeta = {}) {
       currentUser = userInfo;
       let loaded = null;
+      const useFirebase = Boolean(fallbackMeta.storageMode ? fallbackMeta.storageMode === "firebase" : isFirebaseSelected());
 
-      if (!userInfo.uid.startsWith("acc_") && cloudAvailable) {
+      if (useFirebase && !userInfo.uid.startsWith("acc_") && cloudAvailable) {
         try {
           const snap = await getDoc(doc(_db, "users", userInfo.uid));
           if (snap.exists()) {
@@ -1278,7 +1403,9 @@
         );
       }
 
+      const resolvedStorageMode = fallbackMeta.storageMode || loaded?.storageMode || selectedStorageMode || "local";
       state = {
+        storageMode: resolvedStorageMode,
         uid: userInfo.uid,
         email: userInfo.email || loaded.email || "",
         profileType: loaded.profileType || fallbackMeta.profileType || "couple",
@@ -1319,6 +1446,23 @@
     $("tabRegister").addEventListener("click", () => setAuthMode("register"));
     $("pickCouple").addEventListener("click", () => setProfileType("couple"));
     $("pickSingle").addEventListener("click", () => setProfileType("single"));
+    if ($("pickStorageLocal")) {
+      $("pickStorageLocal").addEventListener("click", () => setStorageModePreference("local", false));
+    }
+    if ($("pickStorageFirebase")) {
+      $("pickStorageFirebase").addEventListener("click", () => setStorageModePreference("firebase", false));
+    }
+    if ($("storageModeSelect")) {
+      $("storageModeSelect").addEventListener("change", async (e) => {
+        const chosen = e.target.value;
+        setStorageModePreference(chosen, true);
+        if (chosen === "firebase" && currentUser && !currentUser.uid.startsWith("acc_")) {
+          await loadUserWorkspace(currentUser, { storageMode: "firebase" });
+        }
+        renderAll();
+        notifyOk(chosen === "firebase" ? "Armazenamento alterado para Firebase (Nuvem)." : "Armazenamento alterado para Local (Navegador).");
+      });
+    }
 
     $("quickCoupleBtn").addEventListener("click", async () => {
       clearAuthMessages();
@@ -1527,6 +1671,22 @@
       notifyOk("Próximos 3 meses adicionados.");
     });
 
+    $("deleteMonthBtn").addEventListener("click", async () => {
+      const targetMonth = state.activeMonth;
+      if (!targetMonth) return;
+      if (state.months.length <= 1) {
+        notifyErr("É preciso manter ao menos um mês cadastrado.");
+        return;
+      }
+      state.months = state.months.filter((m) => m !== targetMonth);
+      state.entries = state.entries.filter((e) => e.month !== targetMonth);
+      state.transfers = state.transfers.filter((t) => t.month !== targetMonth);
+      state.activeMonth = state.months[0];
+      await persistState();
+      renderAll();
+      notifyOk(`Mês ${formatMonthLabel(targetMonth)} excluído com seus lançamentos.`);
+    });
+
     async function addPerson(name) {
       const clean = (name || "").trim();
       if (!clean) return;
@@ -1578,17 +1738,16 @@
       const scope = state.profileType === "single" ? "individual" : $("incScope").value;
       const person = $("incPerson").value || state.people[0] || "Você";
       const bankId = $("incBank").value || "";
-      const repeat = $("incRepeat").checked;
+      const repeatCount = Math.max(0, Number($("incRepeatCount")?.value || 0));
 
       if (!desc || !(amount > 0)) return;
 
-      const targets = repeat
-        ? [0, 1, 2, 3].map((d) => {
-            const k = addMonthsKey(state.activeMonth, d);
-            ensureMonthExists(k);
-            return k;
-          })
-        : [state.activeMonth];
+      const targets = [state.activeMonth];
+      for (let d = 1; d <= repeatCount; d++) {
+        const k = addMonthsKey(state.activeMonth, d);
+        ensureMonthExists(k);
+        targets.push(k);
+      }
 
       targets.forEach((ym) => {
         state.entries.push({
@@ -1596,6 +1755,7 @@
           month: ym,
           kind: "income",
           desc,
+          category: assetType === "va" ? "Vale Alimentação" : "Entrada / Receita",
           amount,
           assetType,
           scope,
@@ -1616,22 +1776,22 @@
       const desc = $("expDesc").value.trim();
       const amount = Number($("expAmount").value);
       const payMethod = $("expPayMethod").value;
+      const category = $("expCategory")?.value || (payMethod === "va" ? "Alimentação" : payMethod === "credit" ? "Cartão de Crédito" : "Outros");
       const assetType = payMethod === "va" ? "va" : "cash";
       const scope = state.profileType === "single" ? "individual" : $("expScope").value;
       const person = $("expPerson").value || state.people[0] || "Você";
       const bankId = $("expBank").value || "";
       const cardId = payMethod === "credit" ? ($("expCard").value || "") : "";
-      const repeat = $("expRepeat").checked;
+      const repeatCount = Math.max(0, Number($("expRepeatCount")?.value || 0));
 
       if (!desc || !(amount > 0)) return;
 
-      const targets = repeat
-        ? [0, 1, 2, 3].map((d) => {
-            const k = addMonthsKey(state.activeMonth, d);
-            ensureMonthExists(k);
-            return k;
-          })
-        : [state.activeMonth];
+      const targets = [state.activeMonth];
+      for (let d = 1; d <= repeatCount; d++) {
+        const k = addMonthsKey(state.activeMonth, d);
+        ensureMonthExists(k);
+        targets.push(k);
+      }
 
       targets.forEach((ym) => {
         state.entries.push({
@@ -1639,6 +1799,7 @@
           month: ym,
           kind: "expense",
           desc,
+          category: payMethod === "credit" && category === "Outros" ? "Cartão de Crédito" : category,
           amount,
           assetType,
           payMethod,
@@ -1873,6 +2034,7 @@
           <thead>
             <tr>
               <th>Descrição</th>
+              <th>Categoria</th>
               <th>Pessoa</th>
               <th>Escopo</th>
               <th>Meio / Banco</th>
@@ -1897,6 +2059,7 @@
               return `
                 <tr>
                   <td><strong>${escapeHtml(it.desc)}</strong></td>
+                  <td><span class="badge badge-indiv" style="background:#f1f5f9; color:#334155;">${escapeHtml(it.category || (it.assetType === "va" ? "Vale Alimentação" : it.kind === "income" ? "Entrada / Receita" : "Outros"))}</span></td>
                   <td>${escapeHtml(it.person || "-")}</td>
                   <td>${scopeBadge}</td>
                   <td class="muted">${escapeHtml(detail)}</td>
@@ -2053,6 +2216,7 @@
 
     setAuthMode("login");
     setProfileType("couple");
+    setStorageModePreference(selectedStorageMode, false);
 
     function seedTestWorkspaceData() {
       if (!state) return;
@@ -2159,6 +2323,9 @@
           .join("");
         $("editEntryPerson").value = it.person || state.people[0] || "Você";
         $("editEntryScope").value = it.scope || "joint";
+        if ($("editEntryCategory")) {
+          $("editEntryCategory").value = it.category || (it.assetType === "va" ? "Vale Alimentação" : it.kind === "income" ? "Entrada / Receita" : "Outros");
+        }
       }
 
       panel.classList.remove("hidden");
@@ -2208,6 +2375,9 @@
           it.amount = f2;
           it.person = $("editEntryPerson").value || it.person;
           it.scope = state.profileType === "single" ? "individual" : ($("editEntryScope").value || it.scope);
+          if ($("editEntryCategory")) {
+            it.category = $("editEntryCategory").value || it.category || "Outros";
+          }
         }
       }
 
@@ -2269,17 +2439,16 @@
       const amount = Number($("vaAmount").value);
       const person = $("vaPerson").value || state.people[0] || "Você";
       const scope = state.profileType === "single" ? "individual" : ($("vaScope").value || "joint");
-      const repeat = $("vaRepeat").checked;
+      const repeatCount = Math.max(0, Number($("vaRepeatCount")?.value || 0));
 
       if (!desc || !(amount > 0)) return;
 
-      const targets = repeat
-        ? [0, 1, 2, 3].map((d) => {
-            const k = addMonthsKey(state.activeMonth, d);
-            ensureMonthExists(k);
-            return k;
-          })
-        : [state.activeMonth];
+      const targets = [state.activeMonth];
+      for (let d = 1; d <= repeatCount; d++) {
+        const k = addMonthsKey(state.activeMonth, d);
+        ensureMonthExists(k);
+        targets.push(k);
+      }
 
       targets.forEach((ym) => {
         state.entries.push({
@@ -2287,6 +2456,7 @@
           month: ym,
           kind,
           desc,
+          category: "Vale Alimentação",
           amount,
           assetType: "va",
           payMethod: kind === "expense" ? "va" : undefined,
@@ -2305,6 +2475,9 @@
 
     function renderAll() {
       if (!state) return;
+      if ($("storageModeSelect")) {
+        $("storageModeSelect").value = state.storageMode || selectedStorageMode || "local";
+      }
       renderMonths();
       renderPeopleControls();
       renderBanksAndCardsSelects();
