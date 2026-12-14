@@ -2,214 +2,878 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#2C3E50" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <title>Controle Financeiro · Casais &amp; Solteiros</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <script>
-    // Design tokens: ardósia (#2C3E50), sálvia (#3B6E5C) e cinza suave (#F8FAFC)
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
-          },
-          colors: {
-            slatebrand: {
-              900: '#16202a',
-              800: '#2C3E50',
-              700: '#374b5f',
-              600: '#4b6075',
-              500: '#64748b',
-              400: '#94a3b8',
-              200: '#e2e8f0',
-              100: '#f1f5f9',
-              50: '#F8FAFC',
-            },
-            sage: {
-              700: '#2b5244',
-              600: '#3B6E5C',
-              500: '#4c8671',
-              200: '#c5dfd5',
-              100: '#e5f1ec',
-              50: '#f2f9f6',
-            }
-          },
-          boxShadow: {
-            soft: '0 2px 8px -2px rgba(44, 62, 80, 0.08), 0 1px 3px -1px rgba(44, 62, 80, 0.05)',
-            card: '0 10px 28px -8px rgba(44, 62, 80, 0.12)',
-          }
-        }
-      }
-    };
-  </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f766e" />
+  <meta name="description" content="Controle financeiro pessoal e de casal com visão conjunta, individual, bancos, cartões, transferências e vale-alimentação." />
+  <title>Controle Financeiro - Casais &amp; Solteiros</title>
+  <link rel="manifest" href="manifest.json" />
   <style>
     :root {
-      --safe-top: env(safe-area-inset-top, 0px);
-      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --text: #0f172a;
+      --muted: #64748b;
+      --line: #e2e8f0;
+      --primary: #0f766e;
+      --primary-hover: #115e59;
+      --primary-soft: #ccfbf1;
+      --danger: #dc2626;
+      --danger-soft: #fee2e2;
+      --warning: #b45309;
+      --warning-soft: #fef3c7;
+      --info: #1d4ed8;
+      --info-soft: #dbeafe;
+      --radius: 14px;
+      --shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
     }
+
+    * {
+      box-sizing: border-box;
+    }
+
     body {
-      background-color: #F8FAFC;
-      color: #2C3E50;
-      font-feature-settings: "cv02", "cv03", "cv04", "cv11";
-      padding-bottom: calc(78px + var(--safe-bottom));
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
     }
-    .tabular-nums {
-      font-variant-numeric: tabular-nums;
+
+    .container {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 20px 16px 56px;
     }
-    .no-scrollbar::-webkit-scrollbar {
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 20px;
+    }
+
+    .card + .card {
+      margin-top: 16px;
+    }
+
+    .row {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .between {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    @media (max-width: 900px) {
+      .grid-4, .grid-3, .grid-2 {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-badge {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: var(--primary);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+
+    h1, h2, h3, p {
+      margin: 0;
+    }
+
+    .muted {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--surface-2);
+      border: 1px solid var(--line);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--primary);
+    }
+
+    .auth-wrap {
+      max-width: 520px;
+      margin: 28px auto;
+    }
+
+    .auth-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: var(--surface-2);
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      margin-bottom: 18px;
+    }
+
+    .auth-tab {
+      border: none;
+      background: transparent;
+      padding: 10px;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      color: var(--muted);
+    }
+
+    .auth-tab.active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+    }
+
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: #334155;
+    }
+
+    input, select, button {
+      font-family: inherit;
+      font-size: 14px;
+    }
+
+    input, select {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      background: #fff;
+      color: var(--text);
+    }
+
+    input:focus, select:focus {
+      outline: 2px solid rgba(15, 118, 110, 0.22);
+      border-color: var(--primary);
+    }
+
+    .field {
+      margin-bottom: 14px;
+    }
+
+    .profile-picker {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .profile-option {
+      border: 1.5px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 12px;
+      cursor: pointer;
+      background: #fff;
+      text-align: left;
+    }
+
+    .profile-option.selected {
+      border-color: var(--primary);
+      background: #f0fdfa;
+    }
+
+    .profile-option strong {
+      display: block;
+      font-size: 14px;
+    }
+
+    .profile-option span {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .btn {
+      border: none;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: 0.15s ease;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-hover);
+    }
+
+    .btn-secondary {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid #cbd5e1;
+    }
+
+    .btn-secondary:hover {
+      background: #f1f5f9;
+    }
+
+    .btn-danger {
+      background: var(--danger-soft);
+      color: var(--danger);
+    }
+
+    .btn-sm {
+      padding: 6px 10px;
+      font-size: 12px;
+      border-radius: 8px;
+    }
+
+    .btn-full {
+      width: 100%;
+    }
+
+    .msg-error {
+      margin: 10px 0 12px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--danger-soft);
+      color: var(--danger);
+      font-size: 13px;
+      font-weight: 500;
       display: none;
     }
-    .no-scrollbar {
-      -ms-overflow-style: none;
-      scrollbar-width: none;
+
+    .msg-ok {
+      margin: 10px 0 12px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--primary-soft);
+      color: var(--primary-hover);
+      font-size: 13px;
+      font-weight: 500;
+      display: none;
     }
-    input[type="range"].sage-range {
-      accent-color: #3B6E5C;
+
+    .nav-tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 12px;
+      margin-bottom: 18px;
     }
-    canvas.chart-canvas {
+
+    .nav-tab {
+      border: 1px solid var(--line);
+      background: var(--surface-2);
+      color: #334155;
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 13px;
+    }
+
+    .nav-tab.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    .kpi {
+      background: var(--surface-2);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 16px;
+    }
+
+    .kpi-label {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+
+    .kpi-val {
+      font-size: 22px;
+      font-weight: 800;
+    }
+
+    .pos { color: #0f766e; }
+    .neg { color: #dc2626; }
+    .va-col { color: #1d4ed8; }
+
+    .chips {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid #cbd5e1;
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    table {
       width: 100%;
-      height: 100%;
-      display: block;
+      border-collapse: collapse;
+      margin-top: 10px;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 10px 8px;
+      border-bottom: 1px solid var(--line);
+      font-size: 13px;
+    }
+
+    th {
+      color: var(--muted);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .badge-joint {
+      background: var(--primary-soft);
+      color: var(--primary-hover);
+    }
+
+    .badge-indiv {
+      background: var(--info-soft);
+      color: var(--info);
+    }
+
+    .badge-va {
+      background: var(--warning-soft);
+      color: var(--warning);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .check-inline {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .check-inline input[type="checkbox"] {
+      width: auto;
+    }
+
+    .check-inline label {
+      margin: 0;
+      font-weight: 500;
+      cursor: pointer;
     }
   </style>
 </head>
-<body class="min-h-screen antialiased selection:bg-sage-100 selection:text-sage-700 bg-[#F8FAFC] text-[#2C3E50]">
-
-  <!-- Container de mensagens discretas na tela (sem alert/confirm) -->
-  <div id="toastContainer" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full px-4 sm:px-0 pointer-events-none"></div>
-
-  <!-- ===================================================================== -->
-  <!-- MODAL: CONFIGURAÇÃO DO FIREBASE (AUTH + FIRESTORE)                    -->
-  <!-- ===================================================================== -->
-  <div id="firebaseConfigModal" class="hidden fixed inset-0 z-50 bg-slatebrand-900/55 backdrop-blur-[2px] flex items-center justify-center p-4 overflow-y-auto">
-    <div class="bg-white rounded-2xl border border-slatebrand-200 shadow-card max-w-lg w-full p-5 sm:p-6 my-auto">
-      <div class="flex items-start justify-between gap-3 pb-3 border-b border-slatebrand-100">
-        <div>
-          <span class="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-sage-50 text-sage-700 border border-sage-200">
-            Firebase Auth &amp; Firestore
-          </span>
-          <h2 class="text-lg font-bold text-slatebrand-800 mt-1.5">Configurar Chaves do Firebase</h2>
-          <p class="text-xs text-slatebrand-500 mt-0.5">
-            Cole o JSON ou objeto <code class="bg-slatebrand-100 px-1 rounded">firebaseConfig</code> para sincronizar entre aparelhos.
-          </p>
+<body>
+  <div class="container">
+    <!-- TELA DE AUTENTICAÇÃO -->
+    <section id="authSection" class="auth-wrap">
+      <div class="card">
+        <div class="between" style="margin-bottom: 18px;">
+          <div class="brand">
+            <div class="brand-badge">R$</div>
+            <div>
+              <h1>Casais &amp; Solteiros</h1>
+              <p class="muted">Controle financeiro com visão conjunta e individual</p>
+            </div>
+          </div>
+          <span class="status-pill"><span class="dot"></span> Firebase</span>
         </div>
-        <button type="button" onclick="closeFirebaseModal()" class="p-1.5 rounded-lg text-slatebrand-500 hover:bg-slatebrand-100 cursor-pointer" aria-label="Fechar modal">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-          </svg>
-        </button>
+
+        <div class="auth-tabs">
+          <button type="button" id="tabLogin" class="auth-tab active">Entrar</button>
+          <button type="button" id="tabRegister" class="auth-tab">Criar Conta</button>
+        </div>
+
+        <div id="authError" class="msg-error"></div>
+        <div id="authSuccess" class="msg-ok"></div>
+
+        <form id="authForm">
+          <div id="registerFields" class="hidden">
+            <div class="field">
+              <label for="authName">Seu Nome</label>
+              <input id="authName" type="text" placeholder="Ex.: Brendon" />
+            </div>
+
+            <div class="field">
+              <label>Tipo de Conta</label>
+              <div class="profile-picker">
+                <button type="button" id="pickCouple" class="profile-option selected">
+                  <strong>Casal</strong>
+                  <span>Pessoas, abas conjuntas e individuais</span>
+                </button>
+                <button type="button" id="pickSingle" class="profile-option">
+                  <strong>Solteiro</strong>
+                  <span>Foco individual sem divisão</span>
+                </button>
+              </div>
+            </div>
+
+            <div id="partnerField" class="field">
+              <label for="authPartner">Nome da Parceira / Parceiro (opcional no cadastro)</label>
+              <input id="authPartner" type="text" placeholder="Ex.: Ana" />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="authEmail">E-mail</label>
+            <input id="authEmail" type="email" required placeholder="voce@exemplo.com" />
+          </div>
+
+          <div class="field">
+            <label for="authPassword">Senha</label>
+            <input id="authPassword" type="password" required minlength="6" placeholder="Mínimo 6 caracteres" />
+          </div>
+
+          <button type="submit" id="authSubmitBtn" class="btn btn-primary btn-full">Entrar</button>
+        </form>
       </div>
+    </section>
 
-      <form id="firebaseConfigForm" onsubmit="handleSaveFirebaseConfig(event)" class="space-y-4 mt-4">
-        <div>
-          <label for="firebaseConfigTextarea" class="block text-xs font-semibold text-slatebrand-700 mb-1">
-            Configuração firebaseConfig
-          </label>
-          <textarea
-            id="firebaseConfigTextarea"
-            rows="6"
-            placeholder='{
-  "apiKey": "AIzaSy...",
-  "authDomain": "seu-projeto.firebaseapp.com",
-  "projectId": "seu-projeto",
-  "storageBucket": "seu-projeto.appspot.com",
-  "messagingSenderId": "123456789",
-  "appId": "1:123456789:web:abcdef"
-}'
-            class="w-full rounded-xl border border-slatebrand-300 bg-slatebrand-50 px-3 py-2.5 text-xs font-mono text-slatebrand-800 focus:outline-none focus:ring-2 focus:ring-sage-600 focus:bg-white"
-          ></textarea>
-          <p id="firebaseModalFeedback" class="text-xs mt-1.5 text-slatebrand-500"></p>
-        </div>
+    <!-- APLICAÇÃO PRINCIPAL -->
+    <section id="appSection" class="hidden">
+      <div class="card">
+        <div class="between">
+          <div class="brand">
+            <div class="brand-badge">R$</div>
+            <div>
+              <h2 id="workspaceTitle">Controle Financeiro</h2>
+              <p class="muted" id="workspaceSubtitle">Carregando perfil...</p>
+            </div>
+          </div>
 
-        <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
-          <button
-            type="button"
-            onclick="clearFirebaseConfig()"
-            class="px-3 py-2 text-xs font-semibold rounded-lg border border-red-200 text-red-600 hover:bg-red-50 cursor-pointer"
-          >
-            Usar Modo Local
-          </button>
-          <div class="flex items-center gap-2">
-            <button type="button" onclick="closeFirebaseModal()" class="px-3.5 py-2 text-xs font-medium rounded-lg border border-slatebrand-300 text-slatebrand-700 hover:bg-slatebrand-50 cursor-pointer">
-              Cancelar
-            </button>
-            <button type="submit" class="px-4 py-2 text-xs font-semibold rounded-lg bg-sage-600 text-white hover:bg-sage-700 cursor-pointer">
-              Salvar e Conectar
-            </button>
+          <div class="row">
+            <span id="syncPill" class="status-pill"><span class="dot"></span> Sincronizado</span>
+            <button type="button" id="installBtn" class="btn btn-secondary btn-sm hidden">Instalar App</button>
+            <button type="button" id="logoutBtn" class="btn btn-secondary btn-sm">Sair</button>
           </div>
         </div>
-      </form>
-    </div>
-  </div>
 
-  <!-- ===================================================================== -->
-  <!-- MODAL: CRIAR OU CLONAR MESES (COM ATALHOS E SEQUÊNCIA)               -->
-  <!-- ===================================================================== -->
-  <div id="newMonthModal" class="hidden fixed inset-0 z-50 bg-slatebrand-900/50 backdrop-blur-[1px] flex items-center justify-center p-4 overflow-y-auto">
-    <div class="bg-white rounded-2xl border border-slatebrand-200 shadow-card max-w-md w-full p-5 sm:p-6 my-auto">
-      <div class="flex items-center justify-between gap-2 pb-3 border-b border-slatebrand-100">
-        <div>
-          <h2 class="text-lg font-bold text-slatebrand-800">Criar / Adicionar Meses</h2>
-          <p class="text-xs text-slatebrand-500 mt-0.5">Escolha um mês específico, atalho ou sequência de meses</p>
+        <hr style="border: none; border-top: 1px solid var(--line); margin: 16px 0;" />
+
+        <div class="between">
+          <div class="row">
+            <div>
+              <label for="monthSelect">Mês de Referência</label>
+              <select id="monthSelect" style="min-width: 180px;"></select>
+            </div>
+            <div>
+              <label for="newMonthInput">Novo Mês (AAAA-MM)</label>
+              <div class="row">
+                <input id="newMonthInput" type="month" style="width: 170px;" />
+                <button type="button" id="addMonthBtn" class="btn btn-secondary">Criar Mês</button>
+                <button type="button" id="nextMonthsBtn" class="btn btn-secondary">+3 Meses</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="coupleQuickPeople" class="hidden">
+            <label>Pessoas da Conta de Casal</label>
+            <div class="row">
+              <input id="quickPersonInput" type="text" placeholder="Adicionar pessoa..." style="width: 190px;" />
+              <button type="button" id="quickPersonBtn" class="btn btn-primary btn-sm">+ Pessoa</button>
+            </div>
+          </div>
         </div>
-        <button type="button" onclick="closeNewMonthModal()" class="p-1.5 rounded-lg text-slatebrand-500 hover:bg-slatebrand-100 cursor-pointer" aria-label="Fechar">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-          </svg>
-        </button>
+
+        <div id="peopleChips" class="chips hidden"></div>
       </div>
 
-      <form id="newMonthForm" onsubmit="handleCreateMonth(event)" class="space-y-4 mt-4">
-        <div>
-          <label for="newMonthPicker" class="block text-xs font-semibold text-slatebrand-700 mb-1">Mês Inicial / Selecionado</label>
-          <input
-            type="month"
-            id="newMonthPicker"
-            required
-            class="w-full rounded-xl border border-slatebrand-300 bg-white px-3 py-2 text-sm text-slatebrand-800 focus:outline-none focus:ring-2 focus:ring-sage-600"
-          />
-          <p class="text-[11px] text-slatebrand-500 mt-1">Rótulo: <strong id="newMonthPreviewLabel">Jan/2027</strong></p>
+      <!-- NAVEGAÇÃO DE ABAS -->
+      <div class="card">
+        <div class="nav-tabs">
+          <button type="button" class="nav-tab active" data-view="conjunta">Visão Conjunta</button>
+          <button type="button" class="nav-tab" data-view="individual">Gastos Individuais</button>
+          <button type="button" class="nav-tab" data-view="lancamentos">Entradas &amp; Contas</button>
+          <button type="button" class="nav-tab" data-view="transferencias">Transferências &amp; Bancos</button>
+          <button type="button" class="nav-tab" data-view="config">Pessoas &amp; Cartões</button>
         </div>
 
-        <div>
-          <span class="block text-xs font-semibold text-slatebrand-700 mb-1.5">Atalhos Rápidos</span>
-          <div id="newMonthQuickPresets" class="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto pr-1"></div>
+        <div id="appBannerOk" class="msg-ok"></div>
+        <div id="appBannerErr" class="msg-error"></div>
+
+        <!-- ABA 1: VISÃO CONJUNTA -->
+        <div id="view-conjunta" class="view-panel">
+          <div class="between" style="margin-bottom: 14px;">
+            <div>
+              <h3>Resumo Conjunto do Mês (<span id="labelMonthConjunta"></span>)</h3>
+              <p class="muted">Consolidado geral da conta — Vale Alimentação (VA) fica separado da sobra em dinheiro</p>
+            </div>
+          </div>
+
+          <div class="grid-4">
+            <div class="kpi">
+              <div class="kpi-label">Total a Receber (Dinheiro)</div>
+              <div id="kpiReceberConj" class="kpi-val pos">R$ 0,00</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">Total a Pagar (Contas &amp; Cartões)</div>
+              <div id="kpiPagarConj" class="kpi-val neg">R$ 0,00</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">Sobra em Dinheiro</div>
+              <div id="kpiSobraConj" class="kpi-val">R$ 0,00</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">Saldo Vale Alimentação (VA)</div>
+              <div id="kpiVaConj" class="kpi-val va-col">R$ 0,00</div>
+            </div>
+          </div>
+
+          <div class="card" style="margin-top: 16px; background: var(--surface-2);">
+            <h4 style="margin: 0 0 8px;">Lançamentos Conjuntos do Mês</h4>
+            <div id="tableConjuntaWrap"></div>
+          </div>
         </div>
 
-        <div>
-          <label for="newMonthBatchCount" class="block text-xs font-semibold text-slatebrand-700 mb-1">Quantidade em Sequência</label>
-          <select
-            id="newMonthBatchCount"
-            class="w-full rounded-xl border border-slatebrand-300 bg-white px-3 py-2 text-sm text-slatebrand-800 focus:outline-none focus:ring-2 focus:ring-sage-600"
-          >
-            <option value="1" selected>Apenas 1 mês (o selecionado)</option>
-            <option value="2">2 meses em sequência</option>
-            <option value="3">3 meses em sequência</option>
-            <option value="6">6 meses em sequência</option>
-            <option value="12">12 meses em sequência</option>
-          </select>
+        <!-- ABA 2: GASTOS INDIVIDUAIS (SEPARADA) -->
+        <div id="view-individual" class="view-panel hidden">
+          <div class="between" style="margin-bottom: 14px;">
+            <div>
+              <h3>Gastos Individuais (<span id="labelMonthIndiv"></span>)</h3>
+              <p class="muted">Acompanhe separadamente o que cada pessoa recebeu e gastou no mês</p>
+            </div>
+            <div style="min-width: 220px;">
+              <label for="filterPersonSelect">Filtrar por Pessoa</label>
+              <select id="filterPersonSelect"></select>
+            </div>
+          </div>
+
+          <div id="personSummaryGrid" class="grid-3" style="margin-bottom: 16px;"></div>
+
+          <div class="grid-3">
+            <div class="kpi">
+              <div class="kpi-label">Entradas Individuais</div>
+              <div id="kpiReceberIndiv" class="kpi-val pos">R$ 0,00</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">Gastos Individuais</div>
+              <div id="kpiPagarIndiv" class="kpi-val neg">R$ 0,00</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">Saldo Individual (Dinheiro)</div>
+              <div id="kpiSaldoIndiv" class="kpi-val">R$ 0,00</div>
+            </div>
+          </div>
+
+          <div class="card" style="margin-top: 16px; background: var(--surface-2);">
+            <h4 style="margin: 0 0 8px;">Detalhamento Individual</h4>
+            <div id="tableIndividualWrap"></div>
+          </div>
         </div>
 
-        <div>
-          <label for="cloneSourceSelect" class="block text-xs font-semibold text-slatebrand-700 mb-1">Base de Lançamentos</label>
-          <select
-            id="cloneSourceSelect"
-            onchange="toggleCloneOptions()"
-            class="w-full rounded-xl border border-slatebrand-300 bg-white px-3 py-2 text-sm text-slatebrand-800 focus:outline-none focus:ring-2 focus:ring-sage-600"
-          ></select>
+        <!-- ABA 3: LANÇAMENTOS (ENTRADAS E CONTAS A PAGAR) -->
+        <div id="view-lancamentos" class="view-panel hidden">
+          <div class="grid-2">
+            <div class="card" style="background: var(--surface-2);">
+              <h3 style="margin-bottom: 12px;">Nova Entrada (A Receber)</h3>
+              <form id="incomeForm">
+                <div class="field">
+                  <label for="incDesc">Descrição</label>
+                  <input id="incDesc" type="text" required placeholder="Ex.: Salário, Freela, VA" />
+                </div>
+                <div class="grid-2">
+                  <div class="field">
+                    <label for="incAmount">Valor (R$)</label>
+                    <input id="incAmount" type="number" step="0.01" min="0.01" required placeholder="0,00" />
+                  </div>
+                  <div class="field">
+                    <label for="incType">Tipo de Entrada</label>
+                    <select id="incType">
+                      <option value="cash">Dinheiro / Conta</option>
+                      <option value="va">Vale Alimentação (VA)</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="grid-2">
+                  <div class="field">
+                    <label for="incScope">Escopo</label>
+                    <select id="incScope">
+                      <option value="joint">Conjunto</option>
+                      <option value="individual">Individual</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="incPerson">Pessoa</label>
+                    <select id="incPerson"></select>
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="incBank">Banco de Destino</label>
+                  <select id="incBank"></select>
+                </div>
+                <div class="check-inline" style="margin-bottom: 14px;">
+                  <input id="incRepeat" type="checkbox" />
+                  <label for="incRepeat">Repetir nos próximos 3 meses</label>
+                </div>
+                <button type="submit" class="btn btn-primary btn-full">Adicionar Entrada</button>
+              </form>
+            </div>
+
+            <div class="card" style="background: var(--surface-2);">
+              <h3 style="margin-bottom: 12px;">Nova Conta a Pagar</h3>
+              <form id="expenseForm">
+                <div class="field">
+                  <label for="expDesc">Descrição</label>
+                  <input id="expDesc" type="text" required placeholder="Ex.: Aluguel, Mercado, Internet" />
+                </div>
+                <div class="grid-2">
+                  <div class="field">
+                    <label for="expAmount">Valor (R$)</label>
+                    <input id="expAmount" type="number" step="0.01" min="0.01" required placeholder="0,00" />
+                  </div>
+                  <div class="field">
+                    <label for="expPayMethod">Meio de Pagamento</label>
+                    <select id="expPayMethod">
+                      <option value="cash">Dinheiro / Débito</option>
+                      <option value="credit">Cartão de Crédito</option>
+                      <option value="va">Vale Alimentação (VA)</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="grid-2">
+                  <div class="field">
+                    <label for="expScope">Escopo</label>
+                    <select id="expScope">
+                      <option value="joint">Conjunto</option>
+                      <option value="individual">Individual</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="expPerson">Pessoa</label>
+                    <select id="expPerson"></select>
+                  </div>
+                </div>
+                <div class="grid-2">
+                  <div class="field">
+                    <label for="expBank">Banco</label>
+                    <select id="expBank"></select>
+                  </div>
+                  <div class="field">
+                    <label for="expCard">Cartão de Crédito</label>
+                    <select id="expCard"></select>
+                  </div>
+                </div>
+                <div class="check-inline" style="margin-bottom: 14px;">
+                  <input id="expRepeat" type="checkbox" />
+                  <label for="expRepeat">Repetir nos próximos 3 meses</label>
+                </div>
+                <button type="submit" class="btn btn-primary btn-full">Adicionar Conta a Pagar</button>
+              </form>
+            </div>
+          </div>
+
+          <div class="card" style="margin-top: 16px;">
+            <h3 style="margin-bottom: 8px;">Todos os Lançamentos do Mês</h3>
+            <div id="tableAllWrap"></div>
+          </div>
         </div>
 
-        <div id="cloneResetStatusBox" class="p-3 rounded-xl bg-slatebrand-50 border border-slatebrand-200">
-          <label class="flex items-start gap-2.5 text-xs text-slatebrand-700 cursor-pointer">
-            <input type="checkbox" id="cloneResetRealized" checked class="mt-0.5 rounded border-slatebrand-300 text-sage-600 focus:ring-sage-600" />
-            <span>
-              Iniciar lançamentos clonados como pendentes (zerando valores já recebidos/pagos).
+        <!-- ABA 4: TRANSFERÊNCIAS E BANCOS -->
+        <div id="view-transferencias" class="view-panel hidden">
+          <div class="grid-2">
+            <div class="card" style="background: var(--surface-2);">
+              <h3 style="margin-bottom: 12px;">Transferência entre Contas</h3>
+              <form id="transferForm">
+                <div class="grid-2">
+                  <div class="field">
+                    <label for="trFromBank">Banco de Origem</label>
+                    <select id="trFromBank"></select>
+                  </div>
+                  <div class="field">
+                    <label for="trToBank">Banco de Destino</label>
+                    <select id="trToBank"></select>
+                  </div>
+                </div>
+                <div class="grid-2">
+                  <div class="field">
+                    <label for="trAmount">Valor (R$)</label>
+                    <input id="trAmount" type="number" step="0.01" min="0.01" required placeholder="0,00" />
+                  </div>
+                  <div class="field">
+                    <label for="trPerson">Responsável</label>
+                    <select id="trPerson"></select>
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="trNote">Observação</label>
+                  <input id="trNote" type="text" placeholder="Ex.: Reserva, divisão de conta" />
+                </div>
+                <button type="submit" class="btn btn-primary btn-full">Registrar Transferência</button>
+              </form>
+            </div>
+
+            <div class="card" style="background: var(--surface-2);">
+              <h3 style="margin-bottom: 12px;">Cadastrar Banco</h3>
+              <form id="bankForm">
+                <div class="grid-2">
+                  <div class="field">
+                    <label for="bankName">Nome do Banco</label>
+                    <input id="bankName" type="text" required placeholder="Ex.: Nubank, Itaú, Inter" />
+                  </div>
+                  <div class="field">
+                    <label for="bankInitial">Saldo Inicial (R$)</label>
+                    <input id="bankInitial" type="number" step="0.01" value="0" />
+                  </div>
+                </div>
+                <button type="submit" class="btn btn-secondary btn-full">Salvar Banco</button>
+              </form>
+
+              <div id="banksListWrap" style="margin-top: 14px;"></div>
+            </div>
+          </div>
+
+          <div class="card" style="margin-top: 16px;">
+            <h3 style="margin-bottom: 8px;">Histórico de Transferências do Mês</h3>
+            <div id="transfersListWrap"></div>
+          </div>
+        </div>
+
+        <!-- ABA 5: PESSOAS E CARTÕES -->
+        <div id="view-config" class="view-panel hidden">
+          <div class="grid-2">
+            <div class="card" style="background: var(--surface-2);">
+              <h3 style="margin-bottom: 12px;">Pessoas da Conta</h3>
+              <p class="muted" style="margin-bottom: 12px;">Adicione ou remova pessoas para usar nos gastos individuais e conjuntos.</p>
+              <form id="personForm" class="row" style="margin-bottom: 12px;">
+                <input id="personNameInput" type="text" required placeholder="Nome da pessoa" style="flex: 1;" />
+                <button type="submit" class="btn btn-primary">Adicionar</button>
+              </form>
+              <div id="peopleManageList"></div>
+            </div>
+
+            <div class="card" style="background: var(--surface-2);">
+              <h3 style="margin-bottom: 12px;">Cartões de Crédito</h3>
+              <form id="cardForm">
+                <div class="grid-2">
+                  <div class="field">
+                    <label for="cardName">Nome do Cartão</label>
+                    <input id="cardName" type="text" required placeholder="Ex.: Roxinho, Visa Gold" />
+                  </div>
+                  <div class="field">
+                    <label for="cardLimit">Limite (R$)</label>
+                    <input id="cardLimit" type="number" step="0.01" min="0" value="0" />
+                  </div>
+                </div>
+                <button type="submit" class="btn btn-secondary btn-full">Adicionar Cartão</button>
+              </form>
+              <div id="cardsListWrap" style="margin-top: 14px;"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
+    import {
+      getAuth,
+      onAuthStateChanged,
+      createUserWithEmailAndPassword,
+      signInWithEmailAndPassword,
+      signOut,
+      updateProfile
+    } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      getDoc,
+      setDoc,
+      enableNetwork,
+      disableNetwork
+    } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyBMMPTDRdqY6s8Ie0HDAI88soGC7bgTxvA",
+      authDomain: "controle-de-gastos-4e9c8.firebaseapp.com",
+      projectId: "controle-de-gastos-4e9c8",
+      storageBucket: "controle-de-gastos-4e9c8.firebasestorage.app",
+      messagingSenderId: "857638619196",
+      appId: "1:857638619196:web:28915a384700340b719b39"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    const LOCAL_STORAGE_KEY = "cf_casais_solteiros_v1";
+    const LOCAL_AUTH_KEY = "cf_local_
+ar lançamentos clonados como pendentes (zerando valores já recebidos/pagos).
             </span>
           </label>
         </div>
