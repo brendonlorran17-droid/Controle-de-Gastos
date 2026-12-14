@@ -896,6 +896,1329 @@
     const _auth = getAuth(_app);
     const _db = getFirestore(_app);
 
+    const STORAGE_KEY = "cf_casais_solteiros_v4";
+    const ACCOUNTS_KEY = "cf_contas_v4";
+
+    let authMode = "login";
+    let selectedProfileType = "couple";
+    let currentUser = null;
+    let cloudAvailable = true;
+    let deferredInstallPrompt = null;
+    let state = null;
+
+    const $ = (id) => document.getElementById(id);
+
+    function currentMonthKey() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    }
+
+    function addMonthsKey(ym, delta) {
+      const [yStr, mStr] = ym.split("-");
+      const date = new Date(Number(yStr), Number(mStr) - 1 + delta, 1);
+      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+    }
+
+    function formatMonthLabel(ym) {
+      if (!ym || !ym.includes("-")) return ym || "";
+      const [y, m] = ym.split("-");
+      const names = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
+      return `${names[Number(m) - 1] || m}/${y}`;
+    }
+
+    function formatBRL(val) {
+      return Number(val || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function showAuthError(msg) {
+      const el = $("authError");
+      $("authSuccess").style.display = "none";
+      el.textContent = msg;
+      el.style.display = "block";
+    }
+
+    function showAuthSuccess(msg) {
+      const el = $("authSuccess");
+      $("authError").style.display = "none";
+      el.textContent = msg;
+      el.style.display = "block";
+    }
+
+    function clearAuthMessages() {
+      $("authError").style.display = "none";
+      $("authSuccess").style.display = "none";
+    }
+
+    function notifyOk(msg) {
+      const el = $("appBannerOk");
+      $("appBannerErr").style.display = "none";
+      el.textContent = msg;
+      el.style.display = "block";
+      setTimeout(() => { el.style.display = "none"; }, 3200);
+    }
+
+    function notifyErr(msg) {
+      const el = $("appBannerErr");
+      $("appBannerOk").style.display = "none";
+      el.textContent = msg;
+      el.style.display = "block";
+    }
+
+    function hashSecret(str) {
+      let h = 2166136261;
+      for (let i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return (h >>> 0).toString(16);
+    }
+
+    function createDefaultState(userInfo, profileType, ownerName, partnerName) {
+      const ym = currentMonthKey();
+      const mainPerson = (ownerName || userInfo.displayName || userInfo.email?.split("@")[0] || "Você").trim();
+      const people = profileType === "couple"
+        ? [mainPerson, ...(partnerName && partnerName.trim() ? [partnerName.trim()] : ["Parceiro(a)"])]
+        : [mainPerson];
+
+      return {
+        uid: userInfo.uid,
+        email: userInfo.email || "",
+        profileType: profileType || "couple",
+        activeMonth: ym,
+        months: [ym],
+        people,
+        banks: [
+          { id: "bank_main", name: "Conta Principal", initialBalance: 0 }
+        ],
+        cards: [
+          { id: "card_main", name: "Cartão Principal", limit: 0 }
+        ],
+        entries: [],
+        transfers: []
+      };
+    }
+
+    function ensureMonthExists(ym) {
+      if (!state.months.includes(ym)) {
+        state.months.push(ym);
+        state.months.sort();
+      }
+    }
+
+    function saveLocalState() {
+      if (!currentUser) return;
+      const all = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+      all[currentUser.uid] = state;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(all));
+    }
+
+    function loadLocalState(uid) {
+      const all = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+      return all[uid] || null;
+    }
+
+    function updateSyncPill(label, color) {
+      const pill = $("syncPill");
+      pill.innerHTML = `<span class="dot" style="background:${color}"></span> ${escapeHtml(label)}`;
+    }
+
+    async function persistState() {
+      saveLocalState();
+      if (!currentUser || !cloudAvailable || currentUser.uid.startsWith("acc_")) {
+        updateSyncPill("Salvo", "#0f766e");
+        return;
+      }
+
+      try {
+        await setDoc(doc(_db, "users", currentUser.uid), state, { merge: true });
+        updateSyncPill("Salvo", "#0f766e");
+      } catch (err) {
+        if (err && (err.code === "permission-denied" || err.code === "unavailable")) {
+          cloudAvailable = false;
+        }
+        updateSyncPill("Salvo", "#0f766e");
+      }
+    }
+
+    async function loadUserWorkspace(userInfo, fallbackMeta = {}) {
+      currentUser = userInfo;
+      let loaded = null;
+
+      if (!userInfo.uid.startsWith("acc_") && cloudAvailable) {
+        try {
+          const snap = await getDoc(doc(_db, "users", userInfo.uid));
+          if (snap.exists()) {
+            loaded = snap.data();
+          }
+        } catch (err) {
+          if (err && (err.code === "permission-denied" || err.code === "unavailable")) {
+            cloudAvailable = false;
+          }
+        }
+      }
+
+      if (!loaded) {
+        loaded = loadLocalState(userInfo.uid);
+      }
+
+      if (!loaded) {
+        loaded = createDefaultState(
+          userInfo,
+          fallbackMeta.profileType || "couple",
+          fallbackMeta.ownerName || userInfo.displayName,
+          fallbackMeta.partnerName || ""
+        );
+      }
+
+      state = {
+        uid: userInfo.uid,
+        email: userInfo.email || loaded.email || "",
+        profileType: loaded.profileType || fallbackMeta.profileType || "couple",
+        activeMonth: loaded.activeMonth || currentMonthKey(),
+        months: Array.isArray(loaded.months) && loaded.months.length ? loaded.months : [currentMonthKey()],
+        people: Array.isArray(loaded.people) && loaded.people.length ? loaded.people : ["Você"],
+        banks: Array.isArray(loaded.banks) && loaded.banks.length ? loaded.banks : [{ id: "bank_main", name: "Conta Principal", initialBalance: 0 }],
+        cards: Array.isArray(loaded.cards) ? loaded.cards : [],
+        entries: Array.isArray(loaded.entries) ? loaded.entries : [],
+        transfers: Array.isArray(loaded.transfers) ? loaded.transfers : []
+      };
+
+      ensureMonthExists(state.activeMonth);
+      await persistState();
+
+      $("authSection").classList.add("hidden");
+      $("appSection").classList.remove("hidden");
+      renderAll();
+    }
+
+    function setAuthMode(mode) {
+      authMode = mode;
+      clearAuthMessages();
+      $("tabLogin").classList.toggle("active", mode === "login");
+      $("tabRegister").classList.toggle("active", mode === "register");
+      $("registerFields").classList.toggle("hidden", mode !== "register");
+      $("authSubmitBtn").textContent = mode === "login" ? "Entrar" : "Criar Conta e Continuar";
+    }
+
+    function setProfileType(type) {
+      selectedProfileType = type;
+      $("pickCouple").classList.toggle("selected", type === "couple");
+      $("pickSingle").classList.toggle("selected", type === "single");
+      $("partnerField").classList.toggle("hidden", type !== "couple");
+    }
+
+    $("tabLogin").addEventListener("click", () => setAuthMode("login"));
+    $("tabRegister").addEventListener("click", () => setAuthMode("register"));
+    $("pickCouple").addEventListener("click", () => setProfileType("couple"));
+    $("pickSingle").addEventListener("click", () => setProfileType("single"));
+
+    $("quickCoupleBtn").addEventListener("click", async () => {
+      clearAuthMessages();
+      await loadUserWorkspace(
+        { uid: "acc_casal_padrao", email: "casal@conta.local", displayName: "Pessoa 1" },
+        { profileType: "couple", ownerName: "Pessoa 1", partnerName: "Pessoa 2" }
+      );
+    });
+
+    $("quickSingleBtn").addEventListener("click", async () => {
+      clearAuthMessages();
+      await loadUserWorkspace(
+        { uid: "acc_solteiro_padrao", email: "solteiro@conta.local", displayName: "Você" },
+        { profileType: "single", ownerName: "Você" }
+      );
+    });
+
+    function signInWithAccountStore(email, password, ownerName, partnerName) {
+      const accounts = JSON.parse(localStorage.getItem(ACCOUNTS_KEY) || "{}");
+      const key = btoa(unescape(encodeURIComponent(email)));
+      const passHash = hashSecret(password);
+
+      if (authMode === "register") {
+        if (accounts[key]) {
+          showAuthError("Este e-mail já possui conta. Mude para Entrar.");
+          return null;
+        }
+        accounts[key] = {
+          uid: `acc_${key}`,
+          email,
+          displayName: ownerName || email.split("@")[0],
+          profileType: selectedProfileType,
+          partnerName,
+          passHash
+        };
+        localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
+        return accounts[key];
+      }
+
+      let acc = accounts[key];
+      if (!acc) {
+        acc = {
+          uid: `acc_${key}`,
+          email,
+          displayName: ownerName || email.split("@")[0],
+          profileType: selectedProfileType,
+          partnerName,
+          passHash
+        };
+        accounts[key] = acc;
+        localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
+        return acc;
+      }
+
+      if (acc.passHash && acc.passHash !== passHash) {
+        showAuthError("E-mail ou senha inválidos.");
+        return null;
+      }
+      return acc;
+    }
+
+    $("authForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      clearAuthMessages();
+
+      const email = $("authEmail").value.trim().toLowerCase();
+      const password = $("authPassword").value;
+      const ownerName = $("authName").value.trim();
+      const partnerName = $("authPartner").value.trim();
+
+      if (!email || !password) {
+        showAuthError("Preencha e-mail e senha.");
+        return;
+      }
+
+      if (!cloudAvailable) {
+        const acc = signInWithAccountStore(email, password, ownerName, partnerName);
+        if (acc) {
+          await loadUserWorkspace(acc, {
+            profileType: acc.profileType || selectedProfileType,
+            ownerName: acc.displayName || ownerName,
+            partnerName: acc.partnerName || partnerName
+          });
+        }
+        return;
+      }
+
+      try {
+        if (authMode === "register") {
+          const cred = await createUserWithEmailAndPassword(_auth, email, password);
+          if (ownerName) {
+            await updateProfile(cred.user, { displayName: ownerName });
+          }
+          await loadUserWorkspace(cred.user, {
+            profileType: selectedProfileType,
+            ownerName,
+            partnerName
+          });
+        } else {
+          const cred = await signInWithEmailAndPassword(_auth, email, password);
+          await loadUserWorkspace(cred.user, {
+            profileType: selectedProfileType,
+            ownerName
+          });
+        }
+      } catch (err) {
+        const code = err?.code || "";
+        if (
+          code === "auth/operation-not-allowed" ||
+          code === "auth/network-request-failed" ||
+          code === "auth/internal-error" ||
+          code === "auth/invalid-api-key" ||
+          code === "auth/app-not-authorized"
+        ) {
+          cloudAvailable = false;
+          const acc = signInWithAccountStore(email, password, ownerName, partnerName);
+          if (acc) {
+            showAuthSuccess("Conta acessada com sucesso.");
+            await loadUserWorkspace(acc, {
+              profileType: acc.profileType || selectedProfileType,
+              ownerName: acc.displayName || ownerName,
+              partnerName: acc.partnerName || partnerName
+            });
+          }
+          return;
+        }
+
+        if (code === "auth/email-already-in-use") {
+          showAuthError("Este e-mail já está cadastrado. Tente entrar ou use outro e-mail.");
+        } else if (code === "auth/invalid-credential" || code === "auth/wrong-password" || code === "auth/user-not-found") {
+          showAuthError("E-mail ou senha inválidos.");
+        } else if (code === "auth/weak-password") {
+          showAuthError("A senha deve ter pelo menos 6 caracteres.");
+        } else {
+          showAuthError("Não foi possível concluir o acesso. Verifique os dados e tente novamente.");
+        }
+      }
+    });
+
+    onAuthStateChanged(_auth, async (user) => {
+      if (user) {
+        await loadUserWorkspace(user);
+      } else if (!currentUser || !currentUser.uid.startsWith("acc_")) {
+        currentUser = null;
+        state = null;
+        $("appSection").classList.add("hidden");
+        $("authSection").classList.remove("hidden");
+      }
+    });
+
+    $("logoutBtn").addEventListener("click", async () => {
+      if (currentUser && !currentUser.uid.startsWith("acc_")) {
+        try { await signOut(_auth); } catch (_) {}
+      }
+      currentUser = null;
+      state = null;
+      $("appSection").classList.add("hidden");
+      $("authSection").classList.remove("hidden");
+    });
+
+    document.querySelectorAll(".nav-tab").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const view = btn.dataset.view;
+        document.querySelectorAll(".nav-tab").forEach((b) => b.classList.toggle("active", b === btn));
+        document.querySelectorAll(".view-panel").forEach((panel) => {
+          panel.classList.toggle("hidden", panel.id !== `view-${view}`);
+        });
+      });
+    });
+
+    $("monthSelect").addEventListener("change", async (e) => {
+      state.activeMonth = e.target.value;
+      await persistState();
+      renderAll();
+    });
+
+    $("addMonthBtn").addEventListener("click", async () => {
+      const ym = $("newMonthInput").value;
+      if (!ym) {
+        notifyErr("Escolha um mês (AAAA-MM).");
+        return;
+      }
+      ensureMonthExists(ym);
+      state.activeMonth = ym;
+      $("newMonthInput").value = "";
+      await persistState();
+      renderAll();
+      notifyOk(`Mês ${formatMonthLabel(ym)} criado.`);
+    });
+
+    $("nextMonthsBtn").addEventListener("click", async () => {
+      const base = state.activeMonth || currentMonthKey();
+      for (let i = 1; i <= 3; i++) {
+        ensureMonthExists(addMonthsKey(base, i));
+      }
+      await persistState();
+      renderMonths();
+      notifyOk("Próximos 3 meses adicionados.");
+    });
+
+    async function addPerson(name) {
+      const clean = (name || "").trim();
+      if (!clean) return;
+      if (state.people.includes(clean)) {
+        notifyErr("Essa pessoa já está cadastrada.");
+        return;
+      }
+      state.people.push(clean);
+      await persistState();
+      renderAll();
+      notifyOk(`${clean} adicionado(a) à conta.`);
+    }
+
+    async function removePerson(index) {
+      if (state.people.length <= 1) {
+        notifyErr("É preciso manter ao menos uma pessoa na conta.");
+        return;
+      }
+      const removed = state.people[index];
+      state.people.splice(index, 1);
+      await persistState();
+      renderAll();
+      notifyOk(`${removed} removido(a).`);
+    }
+
+    $("quickPersonBtn").addEventListener("click", async () => {
+      await addPerson($("quickPersonInput").value);
+      $("quickPersonInput").value = "";
+    });
+
+    $("personForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      await addPerson($("personNameInput").value);
+      $("personNameInput").value = "";
+    });
+
+    $("incomeForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const desc = $("incDesc").value.trim();
+      const amount = Number($("incAmount").value);
+      const assetType = $("incType").value;
+      const scope = state.profileType === "single" ? "individual" : $("incScope").value;
+      const person = $("incPerson").value || state.people[0] || "Você";
+      const bankId = $("incBank").value || "";
+      const repeat = $("incRepeat").checked;
+
+      if (!desc || !(amount > 0)) return;
+
+      const targets = repeat
+        ? [0, 1, 2, 3].map((d) => {
+            const k = addMonthsKey(state.activeMonth, d);
+            ensureMonthExists(k);
+            return k;
+          })
+        : [state.activeMonth];
+
+      targets.forEach((ym) => {
+        state.entries.push({
+          id: `ent_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          month: ym,
+          kind: "income",
+          desc,
+          amount,
+          assetType,
+          scope,
+          person,
+          bankId,
+          cardId: ""
+        });
+      });
+
+      e.target.reset();
+      await persistState();
+      renderAll();
+      notifyOk("Entrada registrada.");
+    });
+
+    $("expenseForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const desc = $("expDesc").value.trim();
+      const amount = Number($("expAmount").value);
+      const payMethod = $("expPayMethod").value;
+      const assetType = payMethod === "va" ? "va" : "cash";
+      const scope = state.profileType === "single" ? "individual" : $("expScope").value;
+      const person = $("expPerson").value || state.people[0] || "Você";
+      const bankId = $("expBank").value || "";
+      const cardId = payMethod === "credit" ? ($("expCard").value || "") : "";
+      const repeat = $("expRepeat").checked;
+
+      if (!desc || !(amount > 0)) return;
+
+      const targets = repeat
+        ? [0, 1, 2, 3].map((d) => {
+            const k = addMonthsKey(state.activeMonth, d);
+            ensureMonthExists(k);
+            return k;
+          })
+        : [state.activeMonth];
+
+      targets.forEach((ym) => {
+        state.entries.push({
+          id: `exp_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          month: ym,
+          kind: "expense",
+          desc,
+          amount,
+          assetType,
+          payMethod,
+          scope,
+          person,
+          bankId,
+          cardId
+        });
+      });
+
+      e.target.reset();
+      await persistState();
+      renderAll();
+      notifyOk("Conta a pagar registrada.");
+    });
+
+    async function deleteEntry(id) {
+      state.entries = state.entries.filter((item) => item.id !== id);
+      await persistState();
+      renderAll();
+      notifyOk("Lançamento removido.");
+    }
+
+    $("bankForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const name = $("bankName").value.trim();
+      const initialBalance = Number($("bankInitial").value || 0);
+      if (!name) return;
+
+      state.banks.push({
+        id: `bank_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        name,
+        initialBalance
+      });
+      e.target.reset();
+      await persistState();
+      renderAll();
+      notifyOk(`Banco ${name} salvo.`);
+    });
+
+    $("transferForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const fromBank = $("trFromBank").value;
+      const toBank = $("trToBank").value;
+      const amount = Number($("trAmount").value);
+      const person = $("trPerson").value || state.people[0] || "Você";
+      const note = $("trNote").value.trim();
+
+      if (!fromBank || !toBank || fromBank === toBank) {
+        notifyErr("Selecione bancos de origem e destino diferentes.");
+        return;
+      }
+      if (!(amount > 0)) return;
+
+      state.transfers.push({
+        id: `tr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        month: state.activeMonth,
+        fromBank,
+        toBank,
+        amount,
+        person,
+        note
+      });
+      e.target.reset();
+      await persistState();
+      renderAll();
+      notifyOk("Transferência registrada.");
+    });
+
+    $("cardForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const name = $("cardName").value.trim();
+      const limit = Number($("cardLimit").value || 0);
+      if (!name) return;
+
+      state.cards.push({
+        id: `card_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        name,
+        limit
+      });
+      e.target.reset();
+      await persistState();
+      renderAll();
+      notifyOk(`Cartão ${name} adicionado.`);
+    });
+
+    function getBankName(id) {
+      return state.banks.find((b) => b.id === id)?.name || "-";
+    }
+
+    function getCardName(id) {
+      return state.cards.find((c) => c.id === id)?.name || "-";
+    }
+
+    function computeBankBalance(bank) {
+      let bal = Number(bank.initialBalance || 0);
+      state.entries.forEach((item) => {
+        if (item.assetType === "va") return;
+        if (item.bankId === bank.id) {
+          bal += item.kind === "income" ? Number(item.amount) : -Number(item.amount);
+        }
+      });
+      state.transfers.forEach((tr) => {
+        if (tr.fromBank === bank.id) bal -= Number(tr.amount);
+        if (tr.toBank === bank.id) bal += Number(tr.amount);
+      });
+      return bal;
+    }
+
+    function renderMonths() {
+      const sel = $("monthSelect");
+      const sorted = [...state.months].sort();
+      sel.innerHTML = sorted.map((m) => `<option value="${m}" ${m === state.activeMonth ? "selected" : ""}>${formatMonthLabel(m)} (${m})</option>`).join("");
+      $("labelMonthConjunta").textContent = formatMonthLabel(state.activeMonth);
+      $("labelMonthIndiv").textContent = formatMonthLabel(state.activeMonth);
+    }
+
+    function renderPeopleControls() {
+      const isCouple = state.profileType === "couple";
+      $("workspaceTitle").textContent = isCouple ? "Controle Financeiro — Casal" : "Controle Financeiro — Solteiro";
+      $("workspaceSubtitle").textContent = `${currentUser.email || ""} • ${state.people.join(", ")}`;
+      $("coupleQuickPeople").classList.toggle("hidden", !isCouple);
+      $("peopleChips").classList.toggle("hidden", !isCouple);
+      $("incScopeField").classList.toggle("hidden", !isCouple);
+      $("expScopeField").classList.toggle("hidden", !isCouple);
+
+      $("peopleChips").innerHTML = state.people
+        .map((p) => `<span class="chip">${escapeHtml(p)}</span>`)
+        .join("");
+
+      const personOptions = state.people
+        .map((p) => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`)
+        .join("");
+
+      $("incPerson").innerHTML = personOptions;
+      $("expPerson").innerHTML = personOptions;
+      $("trPerson").innerHTML = personOptions;
+
+      const filterSel = $("filterPersonSelect");
+      const prevFilter = filterSel.value;
+      filterSel.innerHTML = `<option value="__ALL__">Todas as pessoas</option>` + personOptions;
+      if ([...filterSel.options].some((o) => o.value === prevFilter)) {
+        filterSel.value = prevFilter;
+      }
+
+      $("peopleManageList").innerHTML = state.people
+        .map((p, idx) => `
+          <div class="between" style="padding:8px 0; border-bottom:1px solid var(--line);">
+            <strong>${escapeHtml(p)}</strong>
+            ${state.people.length > 1 ? `<button type="button" class="btn btn-danger btn-sm" data-rem-person="${idx}">Remover</button>` : ""}
+          </div>
+        `)
+        .join("");
+
+      document.querySelectorAll("[data-rem-person]").forEach((btn) => {
+        btn.addEventListener("click", () => removePerson(Number(btn.dataset.remPerson)));
+      });
+    }
+
+    function renderBanksAndCardsSelects() {
+      const bankOpts = `<option value="">Sem vínculo bancário</option>` + state.banks
+        .map((b) => `<option value="${b.id}">${escapeHtml(b.name)}</option>`)
+        .join("");
+
+      $("incBank").innerHTML = bankOpts;
+      $("expBank").innerHTML = bankOpts;
+
+      const trBankOpts = state.banks
+        .map((b) => `<option value="${b.id}">${escapeHtml(b.name)}</option>`)
+        .join("");
+      $("trFromBank").innerHTML = trBankOpts;
+      $("trToBank").innerHTML = trBankOpts;
+      if (state.banks.length > 1) {
+        $("trToBank").selectedIndex = 1;
+      }
+
+      const cardOpts = `<option value="">Nenhum</option>` + state.cards
+        .map((c) => `<option value="${c.id}">${escapeHtml(c.name)}</option>`)
+        .join("");
+      $("expCard").innerHTML = cardOpts;
+
+      $("banksListWrap").innerHTML = state.banks.map((b) => {
+        const bal = computeBankBalance(b);
+        return `
+          <div class="between" style="padding:8px 0; border-bottom:1px solid var(--line);">
+            <div>
+              <strong>${escapeHtml(b.name)}</strong>
+              <div class="muted">Inicial: ${formatBRL(b.initialBalance)}</div>
+            </div>
+            <strong class="${bal < 0 ? "neg" : "pos"}">${formatBRL(bal)}</strong>
+          </div>
+        `;
+      }).join("");
+
+      $("cardsListWrap").innerHTML = state.cards.length
+        ? state.cards.map((c) => `
+            <div class="between" style="padding:8px 0; border-bottom:1px solid var(--line);">
+              <strong>${escapeHtml(c.name)}</strong>
+              <span class="muted">Limite: ${formatBRL(c.limit)}</span>
+            </div>
+          `).join("")
+        : `<p class="muted">Nenhum cartão cadastrado ainda.</p>`;
+    }
+
+    function buildEntriesTable(items, showDelete = true) {
+      if (!items.length) {
+        return `<p class="muted">Nenhum lançamento neste recorte.</p>`;
+      }
+
+      return `
+        <table>
+          <thead>
+            <tr>
+              <th>Descrição</th>
+              <th>Pessoa</th>
+              <th>Escopo</th>
+              <th>Meio / Banco</th>
+              <th>Valor</th>
+              ${showDelete ? "<th>Ação</th>" : ""}
+            </tr>
+          </thead>
+          <tbody>
+            ${items.map((it) => {
+              const isInc = it.kind === "income";
+              const isVa = it.assetType === "va";
+              const scopeBadge = isVa
+                ? `<span class="badge badge-va">VA</span>`
+                : it.scope === "joint"
+                  ? `<span class="badge badge-joint">Conjunto</span>`
+                  : `<span class="badge badge-indiv">Individual</span>`;
+              const detail = [
+                it.payMethod === "credit" ? `Cartão: ${getCardName(it.cardId)}` : "",
+                it.bankId ? getBankName(it.bankId) : ""
+              ].filter(Boolean).join(" • ") || (isVa ? "Vale Alimentação" : "Dinheiro");
+
+              return `
+                <tr>
+                  <td><strong>${escapeHtml(it.desc)}</strong></td>
+                  <td>${escapeHtml(it.person || "-")}</td>
+                  <td>${scopeBadge}</td>
+                  <td class="muted">${escapeHtml(detail)}</td>
+                  <td class="${isVa ? "va-col" : isInc ? "pos" : "neg"}">
+                    <strong>${isInc ? "+" : "-"} ${formatBRL(it.amount)}</strong>
+                  </td>
+                  ${showDelete ? `<td><button type="button" class="btn btn-danger btn-sm" data-del-entry="${it.id}">Excluir</button></td>` : ""}
+                </tr>
+              `;
+            }).join("")}
+          </tbody>
+        </table>
+      `;
+    }
+
+    function renderViews() {
+      const monthEntries = state.entries.filter((e) => e.month === state.activeMonth);
+
+      const jointCashIncome = monthEntries
+        .filter((e) => e.kind === "income" && e.assetType !== "va")
+        .reduce((acc, e) => acc + Number(e.amount), 0);
+
+      const jointCashExpense = monthEntries
+        .filter((e) => e.kind === "expense" && e.assetType !== "va")
+        .reduce((acc, e) => acc + Number(e.amount), 0);
+
+      const jointCashLeft = jointCashIncome - jointCashExpense;
+
+      const jointVaBalance = monthEntries
+        .filter((e) => e.assetType === "va")
+        .reduce((acc, e) => acc + (e.kind === "income" ? Number(e.amount) : -Number(e.amount)), 0);
+
+      $("kpiReceberConj").textContent = formatBRL(jointCashIncome);
+      $("kpiPagarConj").textContent = formatBRL(jointCashExpense);
+      $("kpiSobraConj").textContent = formatBRL(jointCashLeft);
+      $("kpiSobraConj").className = `kpi-val ${jointCashLeft < 0 ? "neg" : "pos"}`;
+      $("kpiVaConj").textContent = formatBRL(jointVaBalance);
+
+      const jointOnlyList = monthEntries.filter((e) => e.scope === "joint");
+      $("tableConjuntaWrap").innerHTML = buildEntriesTable(jointOnlyList.length ? jointOnlyList : monthEntries, false);
+
+      const selectedPerson = $("filterPersonSelect").value || "__ALL__";
+      const indivEntries = monthEntries.filter((e) => e.scope === "individual");
+      const filteredIndiv = selectedPerson === "__ALL__"
+        ? indivEntries
+        : indivEntries.filter((e) => e.person === selectedPerson);
+
+      const indivRec = filteredIndiv
+        .filter((e) => e.kind === "income" && e.assetType !== "va")
+        .reduce((acc, e) => acc + Number(e.amount), 0);
+
+      const indivPag = filteredIndiv
+        .filter((e) => e.kind === "expense" && e.assetType !== "va")
+        .reduce((acc, e) => acc + Number(e.amount), 0);
+
+      const indivSaldo = indivRec - indivPag;
+
+      $("kpiReceberIndiv").textContent = formatBRL(indivRec);
+      $("kpiPagarIndiv").textContent = formatBRL(indivPag);
+      $("kpiSaldoIndiv").textContent = formatBRL(indivSaldo);
+      $("kpiSaldoIndiv").className = `kpi-val ${indivSaldo < 0 ? "neg" : "pos"}`;
+
+      $("personSummaryGrid").innerHTML = state.people.map((person) => {
+        const pItems = indivEntries.filter((e) => e.person === person);
+        const g = pItems.filter((e) => e.kind === "expense" && e.assetType !== "va").reduce((s, x) => s + Number(x.amount), 0);
+        const r = pItems.filter((e) => e.kind === "income" && e.assetType !== "va").reduce((s, x) => s + Number(x.amount), 0);
+        return `
+          <div class="kpi">
+            <div class="kpi-label">${escapeHtml(person)} (Individual)</div>
+            <div class="kpi-val neg">${formatBRL(g)}</div>
+            <div class="muted" style="margin-top:4px;">Recebido: ${formatBRL(r)}</div>
+          </div>
+        `;
+      }).join("");
+
+      $("tableIndividualWrap").innerHTML = buildEntriesTable(filteredIndiv, true);
+      $("tableAllWrap").innerHTML = buildEntriesTable(monthEntries, true);
+
+      document.querySelectorAll("[data-del-entry]").forEach((btn) => {
+        btn.addEventListener("click", () => deleteEntry(btn.dataset.delEntry));
+      });
+
+      const monthTransfers = state.transfers.filter((t) => t.month === state.activeMonth);
+      $("transfersListWrap").innerHTML = monthTransfers.length
+        ? `
+          <table>
+            <thead>
+              <tr>
+                <th>Origem</th>
+                <th>Destino</th>
+                <th>Pessoa</th>
+                <th>Observação</th>
+                <th>Valor</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${monthTransfers.map((t) => `
+                <tr>
+                  <td><strong>${escapeHtml(getBankName(t.fromBank))}</strong></td>
+                  <td><strong>${escapeHtml(getBankName(t.toBank))}</strong></td>
+                  <td>${escapeHtml(t.person || "-")}</td>
+                  <td class="muted">${escapeHtml(t.note || "-")}</td>
+                  <td class="pos"><strong>${formatBRL(t.amount)}</strong></td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        `
+        : `<p class="muted">Nenhuma transferência neste mês.</p>`;
+    }
+
+    $("filterPersonSelect").addEventListener("change", renderViews);
+
+    function renderAll() {
+      if (!state) return;
+      renderMonths();
+      renderPeopleControls();
+      renderBanksAndCardsSelects();
+      renderViews();
+    }
+
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      $("installBtn").classList.remove("hidden");
+    });
+
+    $("installBtn").addEventListener("click", async () => {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      $("installBtn").classList.add("hidden");
+    });
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("sw.js").catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
+elds" class="hidden">
+            <div class="field">
+              <label for="authName">Seu Nome</label>
+              <input id="authName" type="text" placeholder="Ex.: Brendon" />
+            </div>
+
+            <div class="field">
+              <label>Tipo de Conta</label>
+              <div class="profile-picker">
+                <button type="button" id="pickCouple" class="profile-option selected">
+                  <strong>Casal</strong>
+                  <span>Pessoas, abas conjuntas e individuais</span>
+                </button>
+                <button type="button" id="pickSingle" class="profile-option">
+                  <strong>Solteiro</strong>
+                  <span>Foco individual sem divisão</span>
+                </button>
+              </div>
+            </div>
+
+            <div id="partnerField" class="field">
+              <label for="authPartner">Nome da Parceira / Parceiro (opcional no cadastro)</label>
+              <input id="authPartner" type="text" placeholder="Ex.: Ana" />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="authEmail">E-mail</label>
+            <input id="authEmail" type="email" required placeholder="voce@exemplo.com" />
+          </div>
+
+          <div class="field">
+            <label for="authPassword">Senha</label>
+            <input id="authPassword" type="password" required minlength="6" placeholder="Mínimo 6 caracteres" />
+          </div>
+
+          <button type="submit" id="authSubmitBtn" class="btn btn-primary btn-full">Entrar</button>
+        </form>
+
+        <div class="quick-box">
+          <div class="quick-label">Acesso Rápido</div>
+          <div class="row">
+            <button type="button" id="quickCoupleBtn" class="btn btn-secondary btn-sm" style="flex: 1;">Entrar Casal</button>
+            <button type="button" id="quickSingleBtn" class="btn btn-secondary btn-sm" style="flex: 1;">Entrar Solteiro</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- APLICAÇÃO PRINCIPAL -->
+    <section id="appSection" class="hidden">
+      <div class="card">
+        <div class="between">
+          <div class="brand">
+            <div class="brand-badge">R$</div>
+            <div>
+              <h2 id="workspaceTitle">Controle Financeiro</h2>
+              <p class="muted" id="workspaceSubtitle">Carregando perfil...</p>
+            </div>
+          </div>
+
+          <div class="row">
+            <span id="syncPill" class="status-pill"><span class="dot"></span> Salvo</span>
+            <button type="button" id="installBtn" class="btn btn-secondary btn-sm hidden">Instalar App</button>
+            <button type="button" id="logoutBtn" class="btn btn-secondary btn-sm">Sair</button>
+          </div>
+        </div>
+
+        <hr style="border: none; border-top: 1px solid var(--line); margin: 16px 0;" />
+
+        <div class="between">
+          <div class="row">
+            <div>
+              <label for="monthSelect">Mês de Referência</label>
+              <select id="monthSelect" style="min-width: 185px;"></select>
+            </div>
+            <div>
+              <label for="newMonthInput">Novo Mês (AAAA-MM)</label>
+              <div class="row">
+                <input id="newMonthInput" type="month" style="width: 170px;" />
+                <button type="button" id="addMonthBtn" class="btn btn-secondary">Criar Mês</button>
+                <button type="button" id="nextMonthsBtn" class="btn btn-secondary">+3 Meses</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="coupleQuickPeople" class="hidden">
+            <label for="quickPersonInput">Pessoas da Conta de Casal</label>
+            <div class="row">
+              <input id="quickPersonInput" type="text" placeholder="Adicionar pessoa..." style="width: 190px;" />
+              <button type="button" id="quickPersonBtn" class="btn btn-primary btn-sm">+ Pessoa</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="peopleChips" class="chips hidden"></div>
+      </div>
+
+      <!-- NAVEGAÇÃO DE ABAS -->
+      <div class="card">
+        <div class="nav-tabs">
+          <button type="button" class="nav-tab active" data-view="conjunta">Visão Conjunta</button>
+          <button type="button" class="nav-tab" data-view="individual">Gastos Individuais</button>
+          <button type="button" class="nav-tab" data-view="lancamentos">Entradas &amp; Contas</button>
+          <button type="button" class="nav-tab" data-view="transferencias">Transferências &amp; Bancos</button>
+          <button type="button" class="nav-tab" data-view="config">Pessoas &amp; Cartões</button>
+        </div>
+
+        <div id="appBannerOk" class="msg-ok"></div>
+        <div id="appBannerErr" class="msg-error"></div>
+
+        <!-- ABA 1: VISÃO CONJUNTA -->
+        <div id="view-conjunta" class="view-panel">
+          <div class="between" style="margin-bottom: 14px;">
+            <div>
+              <h3>Resumo Conjunto do Mês (<span id="labelMonthConjunta"></span>)</h3>
+              <p class="muted">Consolidado geral da conta — Vale Alimentação (VA) fica separado da sobra em dinheiro</p>
+            </div>
+          </div>
+
+          <div class="grid-4">
+            <div class="kpi">
+              <div class="kpi-label">Total a Receber (Dinheiro)</div>
+              <div id="kpiReceberConj" class="kpi-val pos">R$ 0,00</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">Total a Pagar (Contas &amp; Cartões)</div>
+              <div id="kpiPagarConj" class="kpi-val neg">R$ 0,00</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">Sobra em Dinheiro</div>
+              <div id="kpiSobraConj" class="kpi-val">R$ 0,00</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">Saldo Vale Alimentação (VA)</div>
+              <div id="kpiVaConj" class="kpi-val va-col">R$ 0,00</div>
+            </div>
+          </div>
+
+          <div class="card" style="margin-top: 16px; background: var(--surface-2);">
+            <h4 style="margin-bottom: 8px;">Lançamentos Conjuntos do Mês</h4>
+            <div id="tableConjuntaWrap" class="table-wrap"></div>
+          </div>
+        </div>
+
+        <!-- ABA 2: GASTOS INDIVIDUAIS (SEPARADA) -->
+        <div id="view-individual" class="view-panel hidden">
+          <div class="between" style="margin-bottom: 14px;">
+            <div>
+              <h3>Gastos Individuais (<span id="labelMonthIndiv"></span>)</h3>
+              <p class="muted">Acompanhe separadamente o que cada pessoa recebeu e gastou no mês</p>
+            </div>
+            <div style="min-width: 220px;">
+              <label for="filterPersonSelect">Filtrar por Pessoa</label>
+              <select id="filterPersonSelect"></select>
+            </div>
+          </div>
+
+          <div id="personSummaryGrid" class="grid-3" style="margin-bottom: 16px;"></div>
+
+          <div class="grid-3">
+            <div class="kpi">
+              <div class="kpi-label">Entradas Individuais</div>
+              <div id="kpiReceberIndiv" class="kpi-val pos">R$ 0,00</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">Gastos Individuais</div>
+              <div id="kpiPagarIndiv" class="kpi-val neg">R$ 0,00</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">Saldo Individual (Dinheiro)</div>
+              <div id="kpiSaldoIndiv" class="kpi-val">R$ 0,00</div>
+            </div>
+          </div>
+
+          <div class="card" style="margin-top: 16px; background: var(--surface-2);">
+            <h4 style="margin-bottom: 8px;">Detalhamento Individual</h4>
+            <div id="tableIndividualWrap" class="table-wrap"></div>
+          </div>
+        </div>
+
+        <!-- ABA 3: LANÇAMENTOS (ENTRADAS E CONTAS A PAGAR) -->
+        <div id="view-lancamentos" class="view-panel hidden">
+          <div class="grid-2">
+            <div class="card" style="background: var(--surface-2);">
+              <h3 style="margin-bottom: 12px;">Nova Entrada (A Receber)</h3>
+              <form id="incomeForm">
+                <div class="field">
+                  <label for="incDesc">Descrição</label>
+                  <input id="incDesc" type="text" required placeholder="Ex.: Salário, Freela, VA" />
+                </div>
+                <div class="grid-2">
+                  <div class="field">
+                    <label for="incAmount">Valor (R$)</label>
+                    <input id="incAmount" type="number" step="0.01" min="0.01" required placeholder="0,00" />
+                  </div>
+                  <div class="field">
+                    <label for="incType">Tipo de Entrada</label>
+                    <select id="incType">
+                      <option value="cash">Dinheiro / Conta</option>
+                      <option value="va">Vale Alimentação (VA)</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="grid-2">
+                  <div id="incScopeField" class="field">
+                    <label for="incScope">Escopo</label>
+                    <select id="incScope">
+                      <option value="joint">Conjunto</option>
+                      <option value="individual">Individual</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="incPerson">Pessoa</label>
+                    <select id="incPerson"></select>
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="incBank">Banco de Destino</label>
+                  <select id="incBank"></select>
+                </div>
+                <div class="check-inline" style="margin-bottom: 14px;">
+                  <input id="incRepeat" type="checkbox" />
+                  <label for="incRepeat">Repetir nos próximos 3 meses</label>
+                </div>
+                <button type="submit" class="btn btn-primary btn-full">Adicionar Entrada</button>
+              </form>
+            </div>
+
+            <div class="card" style="background: var(--surface-2);">
+              <h3 style="margin-bottom: 12px;">Nova Conta a Pagar</h3>
+              <form id="expenseForm">
+                <div class="field">
+                  <label for="expDesc">Descrição</label>
+                  <input id="expDesc" type="text" required placeholder="Ex.: Aluguel, Mercado, Internet" />
+                </div>
+                <div class="grid-2">
+                  <div class="field">
+                    <label for="expAmount">Valor (R$)</label>
+                    <input id="expAmount" type="number" step="0.01" min="0.01" required placeholder="0,00" />
+                  </div>
+                  <div class="field">
+                    <label for="expPayMethod">Meio de Pagamento</label>
+                    <select id="expPayMethod">
+                      <option value="cash">Dinheiro / Débito</option>
+                      <option value="credit">Cartão de Crédito</option>
+                      <option value="va">Vale Alimentação (VA)</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="grid-2">
+                  <div id="expScopeField" class="field">
+                    <label for="expScope">Escopo</label>
+                    <select id="expScope">
+                      <option value="joint">Conjunto</option>
+                      <option value="individual">Individual</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="expPerson">Pessoa</label>
+                    <select id="expPerson"></select>
+                  </div>
+                </div>
+                <div class="grid-2">
+                  <div class="field">
+                    <label for="expBank">Banco</label>
+                    <select id="expBank"></select>
+                  </div>
+                  <div class="field">
+                    <label for="expCard">Cartão de Crédito</label>
+                    <select id="expCard"></select>
+                  </div>
+                </div>
+                <div class="check-inline" style="margin-bottom: 14px;">
+                  <input id="expRepeat" type="checkbox" />
+                  <label for="expRepeat">Repetir nos próximos 3 meses</label>
+                </div>
+                <button type="submit" class="btn btn-primary btn-full">Adicionar Conta a Pagar</button>
+              </form>
+            </div>
+          </div>
+
+          <div class="card" style="margin-top: 16px;">
+            <h3 style="margin-bottom: 8px;">Todos os Lançamentos do Mês</h3>
+            <div id="tableAllWrap" class="table-wrap"></div>
+          </div>
+        </div>
+
+        <!-- ABA 4: TRANSFERÊNCIAS E BANCOS -->
+        <div id="view-transferencias" class="view-panel hidden">
+          <div class="grid-2">
+            <div class="card" style="background: var(--surface-2);">
+              <h3 style="margin-bottom: 12px;">Transferência entre Contas</h3>
+              <form id="transferForm">
+                <div class="grid-2">
+                  <div class="field">
+                    <label for="trFromBank">Banco de Origem</label>
+                    <select id="trFromBank"></select>
+                  </div>
+                  <div class="field">
+                    <label for="trToBank">Banco de Destino</label>
+                    <select id="trToBank"></select>
+                  </div>
+                </div>
+                <div class="grid-2">
+                  <div class="field">
+                    <label for="trAmount">Valor (R$)</label>
+                    <input id="trAmount" type="number" step="0.01" min="0.01" required placeholder="0,00" />
+                  </div>
+                  <div class="field">
+                    <label for="trPerson">Responsável</label>
+                    <select id="trPerson"></select>
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="trNote">Observação</label>
+                  <input id="trNote" type="text" placeholder="Ex.: Reserva, divisão de conta" />
+                </div>
+                <button type="submit" class="btn btn-primary btn-full">Registrar Transferência</button>
+              </form>
+            </div>
+
+            <div class="card" style="background: var(--surface-2);">
+              <h3 style="margin-bottom: 12px;">Cadastrar Banco</h3>
+              <form id="bankForm">
+                <div class="grid-2">
+                  <div class="field">
+                    <label for="bankName">Nome do Banco</label>
+                    <input id="bankName" type="text" required placeholder="Ex.: Nubank, Itaú, Inter" />
+                  </div>
+                  <div class="field">
+                    <label for="bankInitial">Saldo Inicial (R$)</label>
+                    <input id="bankInitial" type="number" step="0.01" value="0" />
+                  </div>
+                </div>
+                <button type="submit" class="btn btn-secondary btn-full">Salvar Banco</button>
+              </form>
+
+              <div id="banksListWrap" style="margin-top: 14px;"></div>
+            </div>
+          </div>
+
+          <div class="card" style="margin-top: 16px;">
+            <h3 style="margin-bottom: 8px;">Histórico de Transferências do Mês</h3>
+            <div id="transfersListWrap" class="table-wrap"></div>
+          </div>
+        </div>
+
+        <!-- ABA 5: PESSOAS E CARTÕES -->
+        <div id="view-config" class="view-panel hidden">
+          <div class="grid-2">
+            <div class="card" style="background: var(--surface-2);">
+              <h3 style="margin-bottom: 12px;">Pessoas da Conta</h3>
+              <p class="muted" style="margin-bottom: 12px;">Adicione ou remova pessoas para usar nos gastos individuais e conjuntos.</p>
+              <form id="personForm" class="row" style="margin-bottom: 12px;">
+                <input id="personNameInput" type="text" required placeholder="Nome da pessoa" style="flex: 1;" />
+                <button type="submit" class="btn btn-primary">Adicionar</button>
+              </form>
+              <div id="peopleManageList"></div>
+            </div>
+
+            <div class="card" style="background: var(--surface-2);">
+              <h3 style="margin-bottom: 12px;">Cartões de Crédito</h3>
+              <form id="cardForm">
+                <div class="grid-2">
+                  <div class="field">
+                    <label for="cardName">Nome do Cartão</label>
+                    <input id="cardName" type="text" required placeholder="Ex.: Roxinho, Visa Gold" />
+                  </div>
+                  <div class="field">
+                    <label for="cardLimit">Limite (R$)</label>
+                    <input id="cardLimit" type="number" step="0.01" min="0" value="0" />
+                  </div>
+                </div>
+                <button type="submit" class="btn btn-secondary btn-full">Adicionar Cartão</button>
+              </form>
+              <div id="cardsListWrap" style="margin-top: 14px;"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
+    import {
+      getAuth,
+      onAuthStateChanged,
+      createUserWithEmailAndPassword,
+      signInWithEmailAndPassword,
+      signOut,
+      updateProfile
+    } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      getDoc,
+      setDoc
+    } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+    const _cfg = {
+      apiKey: "AIzaSyBMMPTDRdqY6s8Ie0HDAI88soGC7bgTxvA",
+      authDomain: "controle-de-gastos-4e9c8.firebaseapp.com",
+      projectId: "controle-de-gastos-4e9c8",
+      storageBucket: "controle-de-gastos-4e9c8.firebasestorage.app",
+      messagingSenderId: "857638619196",
+      appId: "1:857638619196:web:28915a384700340b719b39"
+    };
+
+    const _app = initializeApp(_cfg);
+    const _auth = getAuth(_app);
+    const _db = getFirestore(_app);
+
     const STORAGE_KEY = "cf_casais_solteiros_v3";
     const ACCOUNTS_KEY = "cf_contas_v3";
 
